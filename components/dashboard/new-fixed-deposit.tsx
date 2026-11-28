@@ -11,7 +11,14 @@ import {
 } from "lucide-react";
 import { postWalletAction } from "@/lib/firebase/wallet-api";
 import { useUserProfile } from "@/lib/hooks/use-user-profile";
+import { useWalletBalances } from "@/lib/hooks/use-wallet-balances";
 import { ConnectWalletModal } from "@/components/dashboard/connect-wallet-modal";
+
+const USD_FORMATTER = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 2,
+});
 
 export type InvestmentPlan = {
   id: string;
@@ -150,6 +157,7 @@ export function FixedDepositStats() {
 
 export function NewFixedDepositForm({ plan }: { plan: InvestmentPlan }) {
   const { profile } = useUserProfile();
+  const { assets, loading: balancesLoading } = useWalletBalances();
   const [amount, setAmount] = useState("");
   const [terms, setTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -161,6 +169,10 @@ export function NewFixedDepositForm({ plan }: { plan: InvestmentPlan }) {
   const dailyProfit = inRange ? (numeric * plan.dailyRate) / 100 : 0;
   const totalReturn = inRange ? numeric + dailyProfit * plan.days : 0;
   const canSubmit = inRange && terms && !submitting;
+  const usdtBalance = assets.find((asset) => asset.currency === "USDT")?.usdValue;
+  const availableBalance = balancesLoading
+    ? "—"
+    : USD_FORMATTER.format(usdtBalance ?? 0);
 
   const username = profile?.username || "—";
   const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") || "—";
@@ -216,7 +228,9 @@ export function NewFixedDepositForm({ plan }: { plan: InvestmentPlan }) {
         </div>
         <div>
           <p className="text-[11px] text-slate-500">Available Balance</p>
-          <p className="mt-0.5 text-[13.5px] font-bold text-emerald-600">$0.00</p>
+          <p className="mt-0.5 text-[13.5px] font-bold text-emerald-600">
+            {availableBalance}
+          </p>
         </div>
       </div>
 

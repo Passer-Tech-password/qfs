@@ -92,7 +92,8 @@ service cloud.firestore {
               'firstName',
               'lastName',
               'username',
-              'phoneNumber'
+              'phoneNumber',
+              'preferences'
             ])
         );
 

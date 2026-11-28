@@ -59,6 +59,24 @@ export function toMillis(value: unknown): number {
   return 0;
 }
 
+/** Human-friendly "time ago" label for a notification timestamp. */
+export function formatNotificationTime(value: unknown): string {
+  const ms = toMillis(value);
+  if (!ms) return "";
+
+  const minutes = Math.floor((Date.now() - ms) / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+
+  return new Date(ms).toLocaleDateString();
+}
+
 /**
  * Streams the signed-in user's notifications from the top-level
  * `userNotifications` collection (owned by the trusted server APIs) so the

@@ -44,6 +44,7 @@ const TITLES: Record<string, string> = {
   "/dashboard/kyc": "KYC Verification",
   "/dashboard/security": "Google Authenticator & Wallet Security",
   "/dashboard/notifications": "Settings",
+  "/dashboard/notifications/all": "Notifications",
   "/dashboard/profile": "Profile Settings",
 };
 

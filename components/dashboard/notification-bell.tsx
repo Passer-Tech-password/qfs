@@ -1,27 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Bell, CheckCheck, Inbox, LoaderCircle } from "lucide-react";
-import { toMillis, useUserNotifications } from "@/lib/hooks/use-user-notifications";
+import { formatNotificationTime, useUserNotifications } from "@/lib/hooks/use-user-notifications";
 import { postWalletAction } from "@/lib/firebase/wallet-api";
-
-function relativeTime(value: unknown): string {
-  const ms = toMillis(value);
-  if (!ms) return "";
-
-  const diff = Date.now() - ms;
-  const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes}m ago`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-
-  return new Date(ms).toLocaleDateString();
-}
 
 export function NotificationBell() {
   const { notifications, unreadCount, loading, error } = useUserNotifications();
@@ -144,13 +127,21 @@ export function NotificationBell() {
                       </p>
                     )}
                     <p className="mt-1 text-[10.5px] text-slate-400">
-                      {relativeTime(notification.createdAt)}
+                      {formatNotificationTime(notification.createdAt)}
                     </p>
                   </div>
                 </div>
               ))
             )}
           </div>
+
+          <Link
+            href="/dashboard/notifications/all"
+            onClick={() => setOpen(false)}
+            className="block border-t border-slate-100 px-4 py-2.5 text-center text-[12px] font-semibold text-indigo-600 transition hover:bg-slate-50"
+          >
+            View all notifications
+          </Link>
         </div>
       )}
     </div>

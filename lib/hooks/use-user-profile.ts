@@ -18,6 +18,7 @@ export type UserProfile = {
   status?: string;
   kycStatus?: string;
   photoURL?: string;
+  preferences?: unknown;
   createdAt?: { seconds?: number } | null;
 };
 

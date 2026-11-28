@@ -21,6 +21,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { saveSecurityPin, useSecurityPin } from "@/lib/firebase/account-security";
+import { useUserProfile } from "@/lib/hooks/use-user-profile";
+import {
+  changeAccountPassword,
+  normalizeAccountPreferences,
+  requestAccountDeletion,
+  saveAccountPreferences,
+} from "@/lib/firebase/account-preferences";
 
 function Toggle({ on }: { on: boolean }) {
   return (
@@ -59,6 +66,27 @@ const notifCards = [
   },
 ];
 
+function mapAuthError(error: unknown): string {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code?: unknown }).code ?? "")
+      : "";
+
+  switch (code) {
+    case "auth/wrong-password":
+    case "auth/invalid-credential":
+      return "Your current password is incorrect.";
+    case "auth/too-many-requests":
+      return "Too many attempts. Please try again later.";
+    case "auth/weak-password":
+      return "Your new password is too weak.";
+    default:
+      return error instanceof Error
+        ? error.message
+        : "Could not update your password. Please try again.";
+  }
+}
+
 export default function SettingsPage() {
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -77,12 +105,29 @@ export default function SettingsPage() {
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSaved, setPwSaved] = useState(false);
   const [prefsSaved, setPrefsSaved] = useState(false);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
+  const [pwSaving, setPwSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteRequested, setDeleteRequested] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { profile } = useUserProfile();
 
   // Restore the saved PIN so it is reused on load (without clobbering typing).
   useEffect(() => {
     if (savedPin) setPin((current) => (current === "" ? savedPin : current));
   }, [savedPin]);
+
+  // Hydrate the persisted 2FA + notification preferences from the profile.
+  useEffect(() => {
+    if (!profile) return;
+    const loaded = normalizeAccountPreferences(profile.preferences);
+    setTwoFaOn(loaded.twoFactorEnabled);
+    setNotifs([
+      loaded.notifications.email,
+      loaded.notifications.transactions,
+      loaded.notifications.news,
+    ]);
+  }, [profile]);
 
   async function handleSavePin() {
     if (saving) return;
@@ -101,7 +146,9 @@ export default function SettingsPage() {
     }
   }
 
-  function handleUpdatePassword() {
+  async function handleUpdatePassword() {
+    if (pwSaving) return;
+
     if (!currentPw || !newPw || !confirmPw) {
       setPwSaved(false);
       setPwError("Please fill in all password fields.");
@@ -117,26 +164,84 @@ export default function SettingsPage() {
       setPwError("New password and confirmation do not match.");
       return;
     }
+
     setPwError(null);
-    setPwSaved(true);
-    setCurrentPw("");
-    setNewPw("");
-    setConfirmPw("");
+    setPwSaved(false);
+    setPwSaving(true);
+    try {
+      await changeAccountPassword(currentPw, newPw);
+      setPwSaved(true);
+      setCurrentPw("");
+      setNewPw("");
+      setConfirmPw("");
+    } catch (err) {
+      setPwError(mapAuthError(err));
+    } finally {
+      setPwSaving(false);
+    }
   }
 
-  function handleSavePreferences() {
-    setPrefsSaved(true);
-    setTimeout(() => setPrefsSaved(false), 2500);
+  async function handleToggleTwoFa() {
+    const next = !twoFaOn;
+    setTwoFaOn(next);
+    setPrefsError(null);
+    try {
+      await saveAccountPreferences({
+        twoFactorEnabled: next,
+        notifications: {
+          email: notifs[0],
+          transactions: notifs[1],
+          news: notifs[2],
+        },
+      });
+    } catch (err) {
+      setTwoFaOn(!next);
+      setPrefsError(
+        err instanceof Error ? err.message : "Could not update 2FA. Please try again.",
+      );
+    }
   }
 
-  function handleDeleteAccount() {
+  async function handleSavePreferences() {
+    setPrefsSaved(false);
+    setPrefsError(null);
+    try {
+      await saveAccountPreferences({
+        twoFactorEnabled: twoFaOn,
+        notifications: {
+          email: notifs[0],
+          transactions: notifs[1],
+          news: notifs[2],
+        },
+      });
+      setPrefsSaved(true);
+      setTimeout(() => setPrefsSaved(false), 2500);
+    } catch (err) {
+      setPrefsError(
+        err instanceof Error ? err.message : "Could not save your preferences.",
+      );
+    }
+  }
+
+  async function handleDeleteAccount() {
     if (deleting) return;
     const confirmed = window.confirm(
-      "Are you sure you want to permanently delete your account? This action cannot be undone.",
+      "Request permanent deletion of your account? This submits a request for review and cannot be undone once processed.",
     );
     if (!confirmed) return;
+
+    setDeleteError(null);
     setDeleting(true);
-    setTimeout(() => setDeleting(false), 1500);
+    try {
+      await requestAccountDeletion();
+      setDeleteRequested(true);
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : "Could not submit your request.",
+      );
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -256,9 +361,17 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={handleUpdatePassword}
-            className="dash-submit mt-6 w-full rounded-xl py-3 text-[14px] font-bold"
+            disabled={pwSaving}
+            className="dash-submit mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[14px] font-bold disabled:opacity-70"
           >
-            Update Password
+            {pwSaving ? (
+              <>
+                <LoaderCircle className="animate-spin" size={16} />
+                Updating…
+              </>
+            ) : (
+              "Update Password"
+            )}
           </button>
 
           {pwError && (
@@ -300,7 +413,7 @@ export default function SettingsPage() {
             </div>
             <button
               type="button"
-              onClick={() => setTwoFaOn((v) => !v)}
+              onClick={handleToggleTwoFa}
               aria-label="Toggle 2FA"
             >
               <Toggle on={twoFaOn} />
@@ -464,6 +577,12 @@ export default function SettingsPage() {
           <p className="text-[11px] text-slate-400">Auto-saves on switch toggle</p>
         </div>
 
+        {prefsError && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+            <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-500" />
+            <p className="text-[12.5px] font-medium text-rose-700">{prefsError}</p>
+          </div>
+        )}
         {prefsSaved && (
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
             <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />
@@ -487,20 +606,44 @@ export default function SettingsPage() {
                 Close / Delete Account
               </p>
               <p className="mt-0.5 text-[12px] text-slate-500">
-                Permanently remove your account and cryptographic authorizations. This action is
-                irreversible.
+                Submits a request to close your account and revoke cryptographic
+                authorizations. Our team reviews it before anything is removed.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleDeleteAccount}
-            disabled={deleting}
-            className="shrink-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-[12.5px] font-bold text-rose-600 transition hover:bg-rose-100 disabled:opacity-70"
+            disabled={deleting || deleteRequested}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-[12.5px] font-bold text-rose-600 transition hover:bg-rose-100 disabled:opacity-70"
           >
-            {deleting ? "Deleting…" : "Delete Account"}
+            {deleting ? (
+              <>
+                <LoaderCircle className="animate-spin" size={15} />
+                Submitting…
+              </>
+            ) : deleteRequested ? (
+              "Request Submitted"
+            ) : (
+              "Request Deletion"
+            )}
           </button>
         </div>
+
+        {deleteError && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+            <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-500" />
+            <p className="text-[12.5px] font-medium text-rose-700">{deleteError}</p>
+          </div>
+        )}
+        {deleteRequested && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />
+            <p className="text-[12.5px] font-medium text-emerald-700">
+              Your account deletion request has been submitted for review.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
