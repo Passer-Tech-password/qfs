@@ -18,8 +18,6 @@ import {
   TrendingUp,
   Settings,
   Plus,
-  Bitcoin,
-  Rocket,
   LoaderCircle,
   CheckCircle2,
   AlertCircle,
@@ -27,18 +25,74 @@ import {
 import { postWalletAction } from "@/lib/firebase/wallet-api";
 
 const payAssets = [
-  { symbol: "USDT", label: "Tether USD", icon: Banknote, balance: "0.00" },
-  { symbol: "BTC", label: "Bitcoin", icon: Bitcoin, balance: "0.000000" },
-  { symbol: "XLM", label: "Stellar Lumens", icon: Rocket, balance: "0.0000" },
-  { symbol: "XRP", label: "Ripple XRP", icon: Zap, balance: "0.00" },
+  { symbol: "USDT", label: "Tether USD", balance: "0.00" },
+  { symbol: "BTC", label: "Bitcoin", balance: "0.000000" },
+  { symbol: "XLM", label: "Stellar Lumens", balance: "0.0000" },
+  { symbol: "XRP", label: "Ripple XRP", balance: "0.00" },
 ];
 
 const receiveAssets = [
-  { symbol: "USDT", label: "Tether USD", icon: Banknote, balance: "0.00" },
-  { symbol: "BTC", label: "Bitcoin", icon: Bitcoin, balance: "0.000000" },
-  { symbol: "XLM", label: "Stellar Lumens", icon: Rocket, balance: "0.0000" },
-  { symbol: "XRP", label: "Ripple XRP", icon: Zap, balance: "0.00" },
+  { symbol: "USDT", label: "Tether USD", balance: "0.00" },
+  { symbol: "BTC", label: "Bitcoin", balance: "0.000000" },
+  { symbol: "XLM", label: "Stellar Lumens", balance: "0.0000" },
+  { symbol: "XRP", label: "Ripple XRP", balance: "0.00" },
 ];
+
+function AssetLogo({ symbol }: { symbol: string }) {
+  const logoClass =
+    "pointer-events-none absolute left-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full";
+
+  switch (symbol) {
+    case "USDT":
+      return (
+        <span className={`${logoClass} bg-[#26a17b]`} aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
+            <path
+              d="M5 6h14M12 6v12M7.5 10c1.5 1 7.5 1 9 0"
+              stroke="white"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
+      );
+    case "BTC":
+      return (
+        <span
+          className={`${logoClass} bg-[#f7931a] text-[15px] font-bold text-white`}
+          aria-hidden="true"
+        >
+          ₿
+        </span>
+      );
+    case "XLM":
+      return (
+        <span className={`${logoClass} bg-[#15195a]`} aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
+            <path
+              d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"
+              fill="white"
+            />
+          </svg>
+        </span>
+      );
+    case "XRP":
+      return (
+        <span className={`${logoClass} bg-[#111827]`} aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
+            <path
+              d="M5 5c2 0 4.5 4.5 7 7s5 7 7 7M19 5c-2 0-4.5 4.5-7 7s-5 7-7 7"
+              stroke="white"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
+      );
+    default:
+      return null;
+  }
+}
 
 // Indicative USD reference prices used for the on-screen estimate only.
 const usdPrices: Record<string, number> = {
@@ -81,7 +135,6 @@ export default function SwapPage() {
 
   const payAsset = payAssets[payIndex];
   const receiveAsset = receiveAssets[receiveIndex];
-  const ReceiveIcon = receiveAsset.icon;
 
   const payPrice = usdPrices[payAsset.symbol] ?? 0;
   const receivePrice = usdPrices[receiveAsset.symbol] ?? 0;
@@ -187,9 +240,7 @@ export default function SwapPage() {
                   </option>
                 ))}
               </select>
-              <div className="pointer-events-none absolute left-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-amber-400 text-[11px] font-black text-amber-900">
-                B
-              </div>
+              <AssetLogo symbol={payAsset.symbol} />
               <ChevronDown
                 size={14}
                 className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-white/70"
@@ -259,9 +310,7 @@ export default function SwapPage() {
                   </option>
                 ))}
               </select>
-              <div className="pointer-events-none absolute left-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-sky-400 text-white">
-                <ReceiveIcon size={13} />
-              </div>
+              <AssetLogo symbol={receiveAsset.symbol} />
               <ChevronDown
                 size={14}
                 className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-white/70"
