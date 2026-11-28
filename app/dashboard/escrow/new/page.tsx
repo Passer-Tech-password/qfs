@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
-import { createEscrow } from "@/lib/firebase/money";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 
 const currencies = [
   { label: "Tether USD (USDT)", symbol: "USDT", balance: "0.00" },
@@ -52,17 +52,21 @@ export default function CreateEscrowPage() {
     setSuccess(null);
     setSubmitting(true);
     try {
-      await createEscrow({
-        title: title.trim(),
-        counterpartyEmail: email.trim(),
-        currencySymbol: currencyInfo.symbol,
-        amount: numeric,
-        fee,
-        total,
-        terms: terms.trim(),
-      });
+      const result = await postWalletAction<{ message?: string }>(
+        "/api/wallet/escrow",
+        {
+          title: title.trim(),
+          counterpartyEmail: email.trim(),
+          currencySymbol: currencyInfo.symbol,
+          amount: numeric,
+          fee,
+          total,
+          terms: terms.trim(),
+        },
+      );
       setSuccess(
-        "Escrow contract submitted. It now appears in your escrow transactions as pending review.",
+        result.message ||
+          "Escrow contract submitted. It now appears in your escrow transactions as pending review.",
       );
       setTitle("");
       setEmail("");

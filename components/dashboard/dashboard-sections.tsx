@@ -52,7 +52,7 @@ export function RecentTransactions() {
     <div className="dash-card p-6">
       <div className="flex items-center justify-between">
         <h3 className="text-[17px] font-bold text-slate-900">Recent Transactions</h3>
-        <Link href="/dashboard/transfers" className="inline-flex items-center gap-1 text-[13px] font-semibold text-indigo-600 hover:text-indigo-700">
+        <Link href="/dashboard/history" className="inline-flex items-center gap-1 text-[13px] font-semibold text-indigo-600 hover:text-indigo-700">
           Full History <ArrowUpRight size={14} />
         </Link>
       </div>

@@ -24,7 +24,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
-import { createSwap } from "@/lib/firebase/money";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 
 const payAssets = [
   { symbol: "USDT", label: "Tether USD", icon: Banknote, balance: "0.00" },
@@ -118,15 +118,19 @@ export default function SwapPage() {
     setSuccess(null);
     setSubmitting(true);
     try {
-      await createSwap({
-        paySymbol: payAsset.symbol,
-        receiveSymbol: receiveAsset.symbol,
-        payAmount: payValue,
-        receiveAmount: Number(receiveValue.toFixed(6)),
-        rate: rateLabel,
-      });
+      const result = await postWalletAction<{ message?: string }>(
+        "/api/wallet/swap",
+        {
+          paySymbol: payAsset.symbol,
+          receiveSymbol: receiveAsset.symbol,
+          payAmount: payValue,
+          receiveAmount: Number(receiveValue.toFixed(6)),
+          rate: rateLabel,
+        },
+      );
       setSuccess(
-        "Swap request submitted. It now appears in your exchange history as pending review.",
+        result.message ||
+          "Swap request submitted. It now appears in your exchange history as pending review.",
       );
       setPayAmount("0");
       setQuickSelected("");

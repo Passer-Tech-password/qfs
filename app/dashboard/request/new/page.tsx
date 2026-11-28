@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { UserPlus, ChevronDown, Send } from "lucide-react";
+import { UserPlus, ChevronDown, Send, LoaderCircle, CheckCircle2, AlertCircle } from "lucide-react";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 
 const currencies = [
   { label: "Tether USD (USDT)", symbol: "USDT" },
@@ -15,11 +16,38 @@ export default function RequestNewPage() {
   const [currency, setCurrency] = useState(0);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setSubmitted(true);
+    if (submitting) return;
+
+    setError(null);
+    setSuccess(null);
+    setSubmitting(true);
+    try {
+      const result = await postWalletAction<{ message?: string }>(
+        "/api/wallet/request",
+        {
+          email: email.trim(),
+          currency: currencies[currency].symbol,
+          amount,
+          note: note.trim(),
+        },
+      );
+      setSuccess(result.message || "Payment request sent.");
+      setEmail("");
+      setAmount("");
+      setNote("");
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Could not send your request. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -99,12 +127,34 @@ export default function RequestNewPage() {
 
         <button
           type="submit"
-          className="dash-submit mt-6 w-full rounded-xl py-3.5 text-[14px] font-bold"
+          disabled={submitting}
+          className="dash-submit mt-6 w-full rounded-xl py-3.5 text-[14px] font-bold disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span className="inline-flex items-center gap-2">
-            <Send size={16} /> Send Payment Request
+            {submitting ? (
+              <>
+                <LoaderCircle size={16} className="animate-spin" /> Sending…
+              </>
+            ) : (
+              <>
+                <Send size={16} /> Send Payment Request
+              </>
+            )}
           </span>
         </button>
+
+        {error && (
+          <div className="mt-5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+            <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-500" />
+            <p className="text-[12.5px] font-medium text-rose-700">{error}</p>
+          </div>
+        )}
+        {success && (
+          <div className="mt-5 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />
+            <p className="text-[12.5px] font-medium text-emerald-700">{success}</p>
+          </div>
+        )}
       </form>
 
       <footer className="mt-10 pb-4 text-center text-[11.5px] text-slate-400">

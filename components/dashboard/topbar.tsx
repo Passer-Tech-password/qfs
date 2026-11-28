@@ -3,7 +3,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Settings, Power, Menu, createLucideIcon } from "lucide-react";
+import { Power, Menu, createLucideIcon } from "lucide-react";
+import { NotificationBell } from "@/components/dashboard/notification-bell";
 
 const PersonHeart = createLucideIcon("PersonHeart", [
   ["circle", { cx: "9", cy: "7", r: "4", key: "head" }],
@@ -41,13 +42,7 @@ export function TopBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-        <Link
-          href="/dashboard/notifications"
-          aria-label="Notifications"
-          className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#e6e8f0] text-slate-500 transition hover:bg-slate-50"
-        >
-          <Settings size={17} />
-        </Link>
+        <NotificationBell />
 
         <Link
           href="/dashboard/profile"

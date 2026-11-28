@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
-import { createFixedDeposit } from "@/lib/firebase/money";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 import { useUserProfile } from "@/lib/hooks/use-user-profile";
 import { ConnectWalletModal } from "@/components/dashboard/connect-wallet-modal";
 
@@ -173,16 +173,19 @@ export function NewFixedDepositForm({ plan }: { plan: InvestmentPlan }) {
     setSuccess(null);
     setSubmitting(true);
     try {
-      await createFixedDeposit({
-        planId: plan.id,
-        planName: plan.name,
-        amount: numeric,
-        dailyRate: plan.dailyRate,
-        days: plan.days,
-        dailyProfit,
-        totalReturn,
-      });
-      setSuccess("Fixed deposit request submitted. It will appear under My Fixed Deposits once confirmed.");
+      const result = await postWalletAction<{ success: boolean; id: string; message: string }>(
+        "/api/wallet/fixed-deposit",
+        {
+          planId: plan.id,
+          planName: plan.name,
+          amount: numeric,
+          dailyRate: plan.dailyRate,
+          days: plan.days,
+          dailyProfit,
+          totalReturn,
+        },
+      );
+      setSuccess(result.message);
       setAmount("");
       setTerms(false);
     } catch (caught) {

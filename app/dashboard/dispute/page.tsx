@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
-import { createDispute } from "@/lib/firebase/money";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 import { useUserCollection } from "@/lib/hooks/use-user-collection";
 import { RecordStatusBadge, formatRecordDate } from "@/components/dashboard/record-status";
 import { RecordTable, RecordTableMessage } from "@/components/dashboard/record-table";
@@ -49,13 +49,16 @@ export default function DisputePage() {
     setSuccess(null);
     setSubmitting(true);
     try {
-      await createDispute({
-        reference: ref.trim(),
-        subject: subject.trim(),
-        priority,
-        details: details.trim(),
-      });
-      setSuccess("Dispute claim submitted. It now appears in your dispute history.");
+      const result = await postWalletAction<{ message?: string }>(
+        "/api/wallet/dispute",
+        {
+          reference: ref.trim(),
+          subject: subject.trim(),
+          priority,
+          details: details.trim(),
+        },
+      );
+      setSuccess(result.message || "Dispute claim submitted. It now appears in your dispute history.");
       setRef("");
       setSubject("");
       setDetails("");

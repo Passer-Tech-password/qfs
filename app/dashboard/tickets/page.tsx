@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquareMore, ChevronDown, CheckCircle2, AlertCircle } from "lucide-react";
+import { MessageSquareMore, ChevronDown, CheckCircle2, AlertCircle, LoaderCircle } from "lucide-react";
 import { useUserCollection } from "@/lib/hooks/use-user-collection";
 import { RecordStatusBadge, formatRecordDate } from "@/components/dashboard/record-status";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 
 type TicketRecord = {
   id: string;
@@ -20,10 +21,12 @@ export default function TicketsPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const { records, loading } = useUserCollection<TicketRecord>("tickets");
 
-  function handleSubmit() {
+  async function handleSubmit() {
+    if (submitting) return;
     setSuccess(false);
     if (!subject.trim()) {
       setError("Please enter a subject for your support ticket.");
@@ -34,10 +37,24 @@ export default function TicketsPage() {
       return;
     }
     setError(null);
-    setSuccess(true);
-    setSubject("");
-    setMessage("");
-    setPriority("Normal");
+    setSubmitting(true);
+    try {
+      await postWalletAction("/api/wallet/ticket", {
+        subject: subject.trim(),
+        priority,
+        message: message.trim(),
+      });
+      setSuccess(true);
+      setSubject("");
+      setMessage("");
+      setPriority("Normal");
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Could not submit your ticket. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -109,9 +126,16 @@ export default function TicketsPage() {
           <button
             type="button"
             onClick={handleSubmit}
-            className="mt-5 w-full rounded-xl bg-blue-600 py-3 text-[14px] font-bold text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-700"
+            disabled={submitting}
+            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-[14px] font-bold text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Submit Ticket
+            {submitting ? (
+              <>
+                <LoaderCircle size={16} className="animate-spin" /> Submitting…
+              </>
+            ) : (
+              "Submit Ticket"
+            )}
           </button>
 
           {error && (

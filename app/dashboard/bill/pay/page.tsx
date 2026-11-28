@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Receipt, ChevronDown, Zap, CheckCircle2, AlertCircle } from "lucide-react";
+import { Receipt, ChevronDown, Zap, CheckCircle2, AlertCircle, LoaderCircle } from "lucide-react";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 
 const billCategories = [
   "Electricity & Power",
@@ -23,9 +24,11 @@ export default function PayBillPage() {
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setSuccess(false);
     if (!biller.trim()) {
       setError("Please enter the biller or provider name.");
@@ -41,7 +44,23 @@ export default function PayBillPage() {
       return;
     }
     setError(null);
-    setSuccess(true);
+    setSubmitting(true);
+    try {
+      await postWalletAction("/api/wallet/bill", {
+        category,
+        biller: biller.trim(),
+        account: account.trim(),
+        currency,
+        amount,
+      });
+      setSuccess(true);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Could not submit the bill payment. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -150,10 +169,19 @@ export default function PayBillPage() {
 
         <button
           type="submit"
-          className="dash-submit mt-6 w-full rounded-xl py-3.5 text-[14px] font-bold"
+          disabled={submitting}
+          className="dash-submit mt-6 w-full rounded-xl py-3.5 text-[14px] font-bold disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span className="inline-flex items-center gap-2">
-            <Zap size={16} /> Authorize Bill Payment
+            {submitting ? (
+              <>
+                <LoaderCircle size={16} className="animate-spin" /> Submitting…
+              </>
+            ) : (
+              <>
+                <Zap size={16} /> Authorize Bill Payment
+              </>
+            )}
           </span>
         </button>
 

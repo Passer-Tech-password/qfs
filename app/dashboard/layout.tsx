@@ -20,6 +20,7 @@ const TITLES: Record<string, string> = {
   "/dashboard/deposits": "Deposit List",
   "/dashboard/send": "Send Money",
   "/dashboard/transfers": "Transfer List",
+  "/dashboard/history": "Transaction History",
   "/dashboard/request/new": "Request Money",
   "/dashboard/requests": "All Request",
   "/dashboard/swap": "Swap Assets",

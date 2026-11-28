@@ -13,7 +13,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { createDeposit } from "@/lib/firebase/money";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 import { useDepositAddresses } from "@/lib/firebase/deposit-addresses";
 
 /**
@@ -162,19 +162,20 @@ export function DepositForm({
     setSuccess(null);
     setSubmitting(true);
     try {
-      await createDeposit({
-        asset: currency.asset,
-        symbol: currency.symbol,
-        network: currency.network,
-        address: currency.address,
-        usdAmount: numericUsd,
-        cryptoAmount: numericCrypto,
-        txHash: txHash.trim(),
-        fileName,
-      });
-      setSuccess(
-        "Deposit request submitted. It now appears in your deposit history as pending review.",
+      const result = await postWalletAction<{ success: boolean; id: string; message: string }>(
+        "/api/wallet/deposit",
+        {
+          asset: currency.asset,
+          symbol: currency.symbol,
+          network: currency.network,
+          address: currency.address,
+          usdAmount: numericUsd,
+          cryptoAmount: numericCrypto,
+          txHash: txHash.trim(),
+          fileName,
+        },
       );
+      setSuccess(result.message);
       setUsdAmount("");
       setCryptoAmount("");
       setTxHash("");

@@ -41,7 +41,16 @@ service cloud.firestore {
         || flow == 'payouts'
         || flow == 'vouchers'
         || flow == 'transactions'
-        || flow == 'qrPayments';
+        || flow == 'qrPayments'
+        || flow == 'deposits'
+        || flow == 'fixedDeposits'
+        || flow == 'requests'
+        || flow == 'invoices'
+        || flow == 'bills'
+        || flow == 'tickets'
+        || flow == 'swaps'
+        || flow == 'escrows'
+        || flow == 'disputes';
     }
 
     // ==========================================
@@ -249,6 +258,17 @@ service cloud.firestore {
     // ==========================================
 
     match /announcements/{docId} {
+
+      allow read: if isEmailVerified();
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ==========================================
+    // PLATFORM SETTINGS
+    // ==========================================
+
+    match /platform_settings/{docId} {
 
       allow read: if isEmailVerified();
 

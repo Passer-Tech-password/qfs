@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, ChevronDown, Send, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
+import { FileText, ChevronDown, Send, Calendar, CheckCircle2, AlertCircle, LoaderCircle } from "lucide-react";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 
 const currencies = ["USDT", "BTC", "XLM", "XRP"];
 
@@ -14,9 +15,11 @@ export default function CreateInvoicePage() {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setSuccess(false);
     if (!clientName.trim()) {
       setError("Please enter the client's full name.");
@@ -32,7 +35,24 @@ export default function CreateInvoicePage() {
       return;
     }
     setError(null);
-    setSuccess(true);
+    setSubmitting(true);
+    try {
+      await postWalletAction("/api/wallet/invoice", {
+        clientName: clientName.trim(),
+        clientEmail: clientEmail.trim(),
+        currency,
+        amount,
+        dueDate,
+        notes: notes.trim(),
+      });
+      setSuccess(true);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Could not create the invoice. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -147,10 +167,19 @@ export default function CreateInvoicePage() {
 
         <button
           type="submit"
-          className="dash-submit mt-6 w-full rounded-xl py-3.5 text-[14px] font-bold"
+          disabled={submitting}
+          className="dash-submit mt-6 w-full rounded-xl py-3.5 text-[14px] font-bold disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span className="inline-flex items-center gap-2">
-            <Send size={16} /> Issue & Send Invoice
+            {submitting ? (
+              <>
+                <LoaderCircle size={16} className="animate-spin" /> Issuing…
+              </>
+            ) : (
+              <>
+                <Send size={16} /> Issue & Send Invoice
+              </>
+            )}
           </span>
         </button>
 
