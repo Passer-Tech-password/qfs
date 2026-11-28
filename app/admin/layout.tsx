@@ -12,6 +12,7 @@ const TITLES: Record<string, string> = {
   "/admin/activities": "Activity Monitor",
   "/admin/requests": "Money Requests",
   "/admin/funding": "Account Funding",
+  "/admin/audit": "Wallet Audit Trail",
   "/admin/deposit-addresses": "Deposit Receiving Addresses",
   "/admin/content": "Site Content & Events",
   "/admin/announcements": "Announcements",

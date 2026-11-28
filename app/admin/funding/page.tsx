@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   UserRound,
   Loader2,
+  MinusCircle,
+  History,
 } from "lucide-react";
 import { getFirebaseClients } from "@/lib/firebase/client";
 
@@ -33,6 +35,29 @@ const DECIMALS: Record<Currency, number> = {
   BTC: 8,
   XLM: 7,
   XRP: 6,
+};
+
+const DEBIT_REASONS: { value: string; label: string }[] = [
+  { value: "incorrect_funding_amount", label: "Incorrect funding amount" },
+  { value: "accidental_overfunding", label: "Accidental overfunding" },
+  { value: "duplicate_funding_correction", label: "Duplicate funding correction" },
+  { value: "incorrect_admin_credit", label: "Incorrect administrative credit" },
+  { value: "wrong_account_funding_correction", label: "Wrong account funding correction" },
+  { value: "other", label: "Other administrative correction" },
+];
+
+type DebitHistoryRow = {
+  id: string;
+  currency: string;
+  amount: string;
+  previousBalance: string;
+  newBalance: string;
+  adminEmail: string;
+  reasonLabel: string;
+  reasonDetail: string;
+  reassignedTo: string | null;
+  status: string;
+  createdAt: string | null;
 };
 
 function formatBalance(value: number, currency: Currency) {
@@ -65,6 +90,67 @@ export default function AdminFundingPage() {
 
   // Preserve the same idempotency key when retrying an uncertain request.
   const [pendingIdempotencyKey, setPendingIdempotencyKey] = useState("");
+
+  // ==========================================
+  // DEBIT ACCOUNT STATE
+  // ==========================================
+
+  const [debitCurrency, setDebitCurrency] = useState<Currency>("USDT");
+  const [debitAmount, setDebitAmount] = useState("");
+  const [debitReason, setDebitReason] = useState(DEBIT_REASONS[0].value);
+  const [debitReasonDetail, setDebitReasonDetail] = useState("");
+  const [originalFundingTransactionId, setOriginalFundingTransactionId] =
+    useState("");
+  const [reassignToUid, setReassignToUid] = useState("");
+
+  const [debitSubmitting, setDebitSubmitting] = useState(false);
+  const [debitConfirming, setDebitConfirming] = useState(false);
+  const [debitError, setDebitError] = useState("");
+  const [debitSuccess, setDebitSuccess] = useState("");
+  const [pendingDebitIdempotencyKey, setPendingDebitIdempotencyKey] =
+    useState("");
+
+  const [debitHistory, setDebitHistory] = useState<DebitHistoryRow[]>([]);
+  const [loadingDebitHistory, setLoadingDebitHistory] = useState(false);
+
+  // Deep-link support: /admin/funding?uid=<uid> preselects an account so the
+  // Debit Account action can be launched from the user management drawer.
+  useEffect(() => {
+    const uid = new URLSearchParams(window.location.search).get("uid")?.trim();
+
+    if (!uid) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const token = await getToken();
+
+        const response = await fetch(
+          `/api/admin/funding/search?q=${encodeURIComponent(uid)}`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: "no-store",
+          }
+        );
+
+        const data = await response.json().catch(() => ({}));
+
+        const match =
+          data.users?.find((u: User) => u.uid === uid) ?? data.users?.[0];
+
+        if (!cancelled && response.ok && match) {
+          await selectUser(match);
+        }
+      } catch {
+        // Ignore deep-link failures; the admin can still search manually.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function getToken() {
     const { auth } = getFirebaseClients();
@@ -128,6 +214,40 @@ export default function AdminFundingPage() {
   }
 
   // ==========================================
+  // LOAD DEBIT HISTORY
+  // ==========================================
+
+  async function loadDebitHistory(uid: string) {
+    setLoadingDebitHistory(true);
+
+    try {
+      const token = await getToken();
+
+      const response = await fetch(
+        `/api/admin/wallet/debit?uid=${encodeURIComponent(uid)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          cache: "no-store",
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to load debit history.");
+      }
+
+      setDebitHistory(data.transactions ?? []);
+    } catch {
+      setDebitHistory([]);
+    } finally {
+      setLoadingDebitHistory(false);
+    }
+  }
+
+  // ==========================================
   // SELECT USER AND LOAD WALLET
   // ==========================================
 
@@ -136,7 +256,11 @@ export default function AdminFundingPage() {
     setUsers([]);
     setError("");
     setSuccess("");
+    setDebitError("");
+    setDebitSuccess("");
     setLoadingWallet(true);
+
+    loadDebitHistory(user.uid);
 
     try {
       const token = await getToken();
@@ -244,6 +368,79 @@ export default function AdminFundingPage() {
   }
 
   // ==========================================
+  // SUBMIT DEBIT
+  // ==========================================
+
+  async function submitDebit() {
+    if (!selected || debitSubmitting) return;
+
+    setDebitSubmitting(true);
+    setDebitError("");
+    setDebitSuccess("");
+
+    try {
+      const token = await getToken();
+
+      // Reuse the pending key on retry so an uncertain request is not
+      // applied twice.
+      const idempotencyKey =
+        pendingDebitIdempotencyKey || crypto.randomUUID();
+
+      setPendingDebitIdempotencyKey(idempotencyKey);
+
+      const response = await fetch("/api/admin/wallet/debit", {
+        method: "POST",
+
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+
+        body: JSON.stringify({
+          uid: selected.uid,
+          currency: debitCurrency,
+          amount: debitAmount.trim(),
+          reason: debitReason,
+          reasonDetail: debitReasonDetail.trim(),
+          originalFundingTransactionId:
+            originalFundingTransactionId.trim(),
+          reassignToUid: reassignToUid.trim(),
+          idempotencyKey,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || "Debit failed.");
+      }
+
+      // Confirmed by the server — clear the pending key.
+      setPendingDebitIdempotencyKey("");
+
+      setDebitSuccess(
+        `${data.amount} ${data.currency} debited. Reference: ${data.transactionId}`
+      );
+
+      setDebitAmount("");
+      setDebitReasonDetail("");
+      setOriginalFundingTransactionId("");
+      setReassignToUid("");
+      setDebitConfirming(false);
+
+      // Refresh the wallet and the debit history after success.
+      await selectUser(selected);
+
+    } catch (e) {
+      // Keep pendingDebitIdempotencyKey for safe retries.
+      setDebitError(e instanceof Error ? e.message : "Debit failed.");
+
+    } finally {
+      setDebitSubmitting(false);
+    }
+  }
+
+  // ==========================================
   // AMOUNT VALIDATION
   // ==========================================
 
@@ -254,6 +451,18 @@ export default function AdminFundingPage() {
     Number.isFinite(parsedAmount) &&
     parsedAmount > 0 &&
     amount.split(".")[1]?.length <= DECIMALS[currency];
+
+  const parsedDebitAmount = Number(debitAmount);
+
+  const validDebitAmount =
+    debitAmount.trim() !== "" &&
+    Number.isFinite(parsedDebitAmount) &&
+    parsedDebitAmount > 0 &&
+    debitAmount.split(".")[1]?.length <= DECIMALS[debitCurrency] &&
+    parsedDebitAmount <=
+      balances[debitCurrency] / 10 ** DECIMALS[debitCurrency];
+
+  const debitReasonNeedsDetail = debitReason === "other";
 
   // ==========================================
   // PAGE UI
@@ -496,6 +705,246 @@ export default function AdminFundingPage() {
               </p>
             )}
           </section>
+
+          {/* Debit Account */}
+          <section className="dash-card space-y-4 p-5">
+            <div className="flex items-center gap-2">
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-rose-50 text-rose-600">
+                <MinusCircle size={18} />
+              </span>
+
+              <div>
+                <h3 className="font-bold text-slate-900">
+                  Debit account
+                </h3>
+
+                <p className="text-xs text-slate-500">
+                  Reverse an accidental or incorrect funding credit.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              <AlertCircle size={16} className="mt-0.5 shrink-0" />
+
+              <p>
+                Administrative correction only. This deducts from the user's
+                spendable balance. Funds reserved in holds are never touched,
+                and the original funding record is preserved.
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">
+                Currency
+              </label>
+
+              <select
+                value={debitCurrency}
+                onChange={(e) =>
+                  setDebitCurrency(e.target.value as Currency)
+                }
+                className="dash-input h-11 w-full px-3 text-sm"
+              >
+                {CURRENCIES.map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">
+                Debit amount
+              </label>
+
+              <input
+                type="text"
+                inputMode="decimal"
+                value={debitAmount}
+                onChange={(e) => setDebitAmount(e.target.value)}
+                placeholder={`Enter ${debitCurrency} amount`}
+                className="dash-input h-11 w-full px-3 text-sm"
+              />
+
+              <p className="mt-1 text-xs text-slate-400">
+                Available: {formatBalance(balances[debitCurrency], debitCurrency)}{" "}
+                {debitCurrency} · Maximum decimal places: {DECIMALS[debitCurrency]}
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">
+                Reason
+              </label>
+
+              <select
+                value={debitReason}
+                onChange={(e) => setDebitReason(e.target.value)}
+                className="dash-input h-11 w-full px-3 text-sm"
+              >
+                {DEBIT_REASONS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">
+                Explanation{debitReasonNeedsDetail ? "" : " (optional)"}
+              </label>
+
+              <textarea
+                value={debitReasonDetail}
+                onChange={(e) => setDebitReasonDetail(e.target.value)}
+                maxLength={300}
+                rows={3}
+                placeholder="Describe this administrative correction"
+                className="dash-input w-full resize-y px-3 py-2.5 text-sm"
+              />
+
+              <p className="mt-1 text-xs text-slate-400">
+                {debitReasonNeedsDetail
+                  ? "An explanation is required for an “Other” correction."
+                  : "Up to 300 characters."}
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">
+                Original funding reference (optional)
+              </label>
+
+              <input
+                type="text"
+                value={originalFundingTransactionId}
+                onChange={(e) =>
+                  setOriginalFundingTransactionId(e.target.value)
+                }
+                placeholder="Funding transaction ID (e.g. fund_…)"
+                className="dash-input h-11 w-full px-3 text-sm"
+              />
+
+              <p className="mt-1 text-xs text-slate-400">
+                When provided, the debit is capped to the un-reversed portion
+                of that funding and cannot be reversed twice.
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">
+                Reassign recovered funds to (optional)
+              </label>
+
+              <input
+                type="text"
+                value={reassignToUid}
+                onChange={(e) => setReassignToUid(e.target.value)}
+                placeholder="Recipient UID, email or username"
+                className="dash-input h-11 w-full px-3 text-sm"
+              />
+
+              <p className="mt-1 text-xs text-slate-400">
+                For wrong-account corrections. The recipient is verified
+                server-side; leave blank to debit without reassigning.
+              </p>
+            </div>
+
+            <button
+              onClick={() => setDebitConfirming(true)}
+              disabled={
+                !validDebitAmount ||
+                loadingWallet ||
+                debitSubmitting ||
+                (debitReasonNeedsDetail &&
+                  debitReasonDetail.trim().length === 0)
+              }
+              className="w-full rounded-xl bg-rose-600 py-3.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Review debit
+            </button>
+
+            {debitError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+              >
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                {debitError}
+              </div>
+            )}
+
+            {debitSuccess && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"
+              >
+                <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+                {debitSuccess}
+              </div>
+            )}
+          </section>
+
+          {/* Debit History */}
+          <section className="dash-card space-y-4 p-5">
+            <div className="flex items-center gap-2">
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-slate-600">
+                <History size={18} />
+              </span>
+
+              <h3 className="font-bold text-slate-900">
+                Debit history
+              </h3>
+            </div>
+
+            {loadingDebitHistory ? (
+              <div className="flex items-center gap-2 text-sm text-slate-500">
+                <Loader2 size={15} className="animate-spin" />
+                Loading debit records…
+              </div>
+            ) : debitHistory.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-sm text-slate-500">
+                No administrative debits recorded for this account.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {debitHistory.map((row) => (
+                  <div key={row.id} className="space-y-1 p-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-rose-600">
+                        −{row.amount} {row.currency}
+                      </span>
+
+                      <span className="text-xs text-slate-400">
+                        {row.createdAt
+                          ? new Date(row.createdAt).toLocaleString()
+                          : "—"}
+                      </span>
+                    </div>
+
+                    <p className="text-slate-700">
+                      {row.reasonLabel || row.reasonDetail || "Administrative adjustment"}
+                    </p>
+
+                    <p className="text-xs text-slate-500">
+                      Balance {row.previousBalance} → {row.newBalance}{" "}
+                      {row.currency}
+                      {row.adminEmail ? ` · by ${row.adminEmail}` : ""}
+                    </p>
+
+                    {row.reassignedTo && (
+                      <p className="break-all text-xs text-slate-400">
+                        Reassigned to: {row.reassignedTo}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       )}
 
@@ -552,6 +1001,99 @@ export default function AdminFundingPage() {
                 className="flex-1 rounded-xl bg-indigo-600 py-3 text-sm font-bold text-white disabled:opacity-50"
               >
                 {submitting ? "Processing…" : "Confirm funding"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Debit Confirmation Modal */}
+      {debitConfirming && selected && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-slate-900">
+              Confirm debit
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-600">
+              You are about to debit the user's available balance:
+            </p>
+
+            <div className="my-4 rounded-xl bg-slate-50 p-4 text-sm">
+              <p>
+                <strong>User:</strong> {selected.email}
+              </p>
+
+              <p className="mt-2">
+                <strong>Amount:</strong> {debitAmount} {debitCurrency}
+              </p>
+
+              <p className="mt-2">
+                <strong>Current balance:</strong>{" "}
+                {formatBalance(balances[debitCurrency], debitCurrency)}{" "}
+                {debitCurrency}
+              </p>
+
+              <p className="mt-2">
+                <strong>Balance after:</strong>{" "}
+                {formatBalance(
+                  Math.max(
+                    0,
+                    balances[debitCurrency] -
+                      Math.round(
+                        parsedDebitAmount * 10 ** DECIMALS[debitCurrency]
+                      )
+                  ),
+                  debitCurrency
+                )}{" "}
+                {debitCurrency}
+              </p>
+
+              <p className="mt-2">
+                <strong>Reason:</strong>{" "}
+                {DEBIT_REASONS.find((r) => r.value === debitReason)?.label}
+              </p>
+
+              {debitReasonDetail && (
+                <p className="mt-2 break-words">
+                  <strong>Explanation:</strong> {debitReasonDetail}
+                </p>
+              )}
+
+              {originalFundingTransactionId && (
+                <p className="mt-2 break-all">
+                  <strong>Funding reference:</strong>{" "}
+                  {originalFundingTransactionId}
+                </p>
+              )}
+
+              {reassignToUid && (
+                <p className="mt-2 break-all">
+                  <strong>Reassign to:</strong> {reassignToUid}
+                </p>
+              )}
+            </div>
+
+            <p className="text-xs text-rose-700">
+              Reserved funds in holds are never affected. The original funding
+              record is preserved and a permanent debit record is created.
+            </p>
+
+            <div className="mt-5 flex gap-3">
+              <button
+                onClick={() => setDebitConfirming(false)}
+                disabled={debitSubmitting}
+                className="flex-1 rounded-xl border border-slate-200 py-3 text-sm font-bold text-slate-600"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={submitDebit}
+                disabled={debitSubmitting}
+                className="flex-1 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white disabled:opacity-50"
+              >
+                {debitSubmitting ? "Processing…" : "Confirm debit"}
               </button>
             </div>
           </div>

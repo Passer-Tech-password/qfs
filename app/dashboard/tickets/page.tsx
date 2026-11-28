@@ -2,6 +2,17 @@
 
 import { useState } from "react";
 import { MessageSquareMore, ChevronDown, CheckCircle2, AlertCircle } from "lucide-react";
+import { useUserCollection } from "@/lib/hooks/use-user-collection";
+import { RecordStatusBadge, formatRecordDate } from "@/components/dashboard/record-status";
+
+type TicketRecord = {
+  id: string;
+  subject?: string;
+  priority?: string;
+  message?: string;
+  status?: string;
+  createdAt?: unknown;
+};
 
 export default function TicketsPage() {
   const [subject, setSubject] = useState("");
@@ -9,6 +20,8 @@ export default function TicketsPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  const { records, loading } = useUserCollection<TicketRecord>("tickets");
 
   function handleSubmit() {
     setSuccess(false);
@@ -121,15 +134,43 @@ export default function TicketsPage() {
         <div className="dash-card p-6">
           <h3 className="text-[18px] font-bold text-slate-900">Your Support Tickets</h3>
 
-          <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-16 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
-              <MessageSquareMore size={26} className="text-slate-400" />
-            </div>
-            <p className="mt-4 text-[15px] font-bold text-slate-700">No support tickets</p>
-            <p className="mt-1.5 max-w-[360px] text-[12.5px] text-slate-500">
-              You haven&apos;t created any support tickets yet.
+          {loading ? (
+            <p className="mt-6 text-center text-[12.5px] text-slate-500">
+              Loading your tickets…
             </p>
-          </div>
+          ) : records.length === 0 ? (
+            <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
+                <MessageSquareMore size={26} className="text-slate-400" />
+              </div>
+              <p className="mt-4 text-[15px] font-bold text-slate-700">No support tickets</p>
+              <p className="mt-1.5 max-w-[360px] text-[12.5px] text-slate-500">
+                You haven&apos;t created any support tickets yet.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-6 divide-y divide-slate-100">
+              {records.map((ticket) => (
+                <div key={ticket.id} className="flex items-start justify-between gap-3 py-4">
+                  <div className="min-w-0">
+                    <p className="truncate text-[13.5px] font-semibold text-slate-800">
+                      {ticket.subject || "Support ticket"}
+                    </p>
+                    <p className="mt-0.5 text-[11.5px] text-slate-400">
+                      {ticket.priority ? `${ticket.priority} · ` : ""}
+                      {formatRecordDate(ticket.createdAt)}
+                    </p>
+                    {ticket.message && (
+                      <p className="mt-1 line-clamp-2 text-[12px] text-slate-500">
+                        {ticket.message}
+                      </p>
+                    )}
+                  </div>
+                  <RecordStatusBadge status={ticket.status} />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ export type AdminApiResult =
   | {
       ok: true;
       adminUid: string;
+      adminEmail: string;
       auth: ReturnType<typeof getFirebaseAdmin>["auth"];
       db: ReturnType<typeof getFirebaseAdmin>["db"];
     }
@@ -65,6 +66,7 @@ export async function requireAdmin(
     return {
       ok: true,
       adminUid: decoded.uid,
+      adminEmail: typeof decoded.email === "string" ? decoded.email : "",
       auth,
       db,
     };

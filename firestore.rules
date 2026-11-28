@@ -1,6 +1,8 @@
-
 rules_version = '2';
 
+// Server-only money flows: wallets, walletTransactions, vouchers, and the
+// administrative funding/debit audit collections are written exclusively by
+// the App's API routes. Clients may only read their own records.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -38,6 +40,7 @@ service cloud.firestore {
       return flow == 'transfers'
         || flow == 'payouts'
         || flow == 'vouchers'
+        || flow == 'transactions'
         || flow == 'qrPayments';
     }
 
@@ -189,6 +192,20 @@ service cloud.firestore {
     // ==========================================
 
     match /adminFundingRateLimits/{rateId} {
+
+      allow read, write: if false;
+    }
+
+    // ==========================================
+    // ADMIN DEBIT RATE LIMITS & FUNDING REVERSALS
+    // ==========================================
+
+    match /adminDebitRateLimits/{rateId} {
+
+      allow read, write: if false;
+    }
+
+    match /adminFundingReversals/{reversalId} {
 
       allow read, write: if false;
     }

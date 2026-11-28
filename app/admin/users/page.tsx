@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   collection,
   getDocs,
@@ -25,6 +26,7 @@ import {
   Trash2,
   Loader2,
   AlertTriangle,
+  MinusCircle,
 } from "lucide-react";
 import { getFirebaseClients } from "@/lib/firebase/client";
 
@@ -509,6 +511,13 @@ export default function AdminUsersPage() {
               >
                 {selected.role === "admin" ? "Remove Admin" : "Make Admin"}
               </button>
+
+              <Link
+                href={`/admin/funding?uid=${encodeURIComponent(selected.uid)}`}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-50 py-2.5 text-[12px] font-bold text-rose-600 transition hover:bg-rose-100"
+              >
+                <MinusCircle size={14} /> Debit Account
+              </Link>
 
               {selected.role === "admin" ? (
                 <p className="rounded-xl bg-slate-50 px-4 py-3 text-[12px] text-slate-500">

@@ -14,6 +14,7 @@ import {
   Settings,
   Wallet,
   ArrowLeftRight,
+  ScrollText,
   X,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
@@ -26,6 +27,7 @@ const NAV = [
 
   // Account Funding
   { href: "/admin/funding", label: "Account Funding", icon: Wallet },
+  { href: "/admin/audit", label: "Wallet Audit", icon: ScrollText },
 
   { href: "/admin/deposit-addresses", label: "Deposit Addresses", icon: Wallet },
   { href: "/admin/content", label: "Site Content", icon: FileEdit },
