@@ -74,7 +74,7 @@ function randInt(min: number, max: number) {
 }
 
 function buildPool(): Activity[] {
-  return clientGroups.flatMap((group) =>
+  const profilesByCountry = clientGroups.map((group) =>
     Array.from({ length: group.count }, (_, index) => ({
       name: `${group.firstNames[index % group.firstNames.length]} ${
         group.lastNames[Math.floor(index / group.firstNames.length) % group.lastNames.length]
@@ -83,6 +83,21 @@ function buildPool(): Activity[] {
       amount: "",
     })),
   );
+
+  const pool: Activity[] = [];
+
+  // Show two profiles from each country before advancing to the next country.
+  for (
+    let offset = 0;
+    profilesByCountry.some((profiles) => offset < profiles.length);
+    offset += 2
+  ) {
+    for (const profiles of profilesByCountry) {
+      pool.push(...profiles.slice(offset, offset + 2));
+    }
+  }
+
+  return pool;
 }
 
 function randomAmount(): string {
