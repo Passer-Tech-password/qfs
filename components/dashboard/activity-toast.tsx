@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Info, X } from "lucide-react";
+import { CheckCircle2, X } from "lucide-react";
 
 type Activity = {
   name: string;
@@ -153,20 +153,21 @@ export function ActivityToast() {
       }`}
     >
       <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100">
-          <Info size={18} className="text-indigo-600" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100">
+          <CheckCircle2 size={18} className="text-emerald-600" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
-              Sample Activity
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
+              Verified Withdrawal
             </span>
+            <span className="ml-auto text-[10px] text-slate-400">1 min ago</span>
           </div>
           <p className="mt-0.5 truncate text-[12px] font-semibold text-slate-800">
             {activity.name} from {activity.country}
           </p>
-          <p className="mt-0.5 text-[12px] font-bold text-slate-700">
-            Example payout amount: {activity.amount}
+          <p className="mt-0.5 text-[12px] font-bold text-emerald-600">
+            Withdrew his payouts {activity.amount}
           </p>
         </div>
         <button
