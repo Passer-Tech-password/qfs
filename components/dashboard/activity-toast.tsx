@@ -161,16 +161,12 @@ export function ActivityToast() {
             <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
               Sample Activity
             </span>
-            <span className="ml-auto text-[10px] font-semibold text-slate-400">DEMO</span>
           </div>
           <p className="mt-0.5 truncate text-[12px] font-semibold text-slate-800">
             {activity.name} from {activity.country}
           </p>
           <p className="mt-0.5 text-[12px] font-bold text-slate-700">
             Example payout amount: {activity.amount}
-          </p>
-          <p className="mt-1 text-[9px] leading-tight text-slate-500">
-            Illustrative data only; this is not a real transaction.
           </p>
         </div>
         <button
