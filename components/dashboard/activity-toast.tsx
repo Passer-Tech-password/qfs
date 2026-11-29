@@ -74,15 +74,26 @@ function randInt(min: number, max: number) {
 }
 
 function buildPool(): Activity[] {
-  const profilesByCountry = clientGroups.map((group) =>
-    Array.from({ length: group.count }, (_, index) => ({
-      name: `${group.firstNames[index % group.firstNames.length]} ${
-        group.lastNames[Math.floor(index / group.firstNames.length) % group.lastNames.length]
-      }`,
-      country: group.country,
-      amount: "",
-    })),
-  );
+  const profilesByCountry = clientGroups.map((group) => {
+    const firstCount = group.firstNames.length;
+    const lastCount = group.lastNames.length;
+
+    return Array.from({ length: group.count }, (_, index) => {
+      // Offset the surname by the first-name position so both parts change on
+      // every entry; this keeps all names distinct within a country.
+      const first = group.firstNames[index % firstCount];
+      const last =
+        group.lastNames[
+          (Math.floor(index / firstCount) + index * 3) % lastCount
+        ];
+
+      return {
+        name: `${first} ${last}`,
+        country: group.country,
+        amount: "",
+      };
+    });
+  });
 
   const pool: Activity[] = [];
 
