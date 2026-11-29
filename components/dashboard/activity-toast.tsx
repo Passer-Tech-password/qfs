@@ -9,61 +9,140 @@ type Activity = {
   amount: string;
 };
 
-// Explicitly fictional demo profiles, grouped in the requested display order.
+// Demo client names, grouped in the requested display order.
 const clientGroups = [
   {
     country: "USA",
-    count: 70,
-    firstNames: ["James", "Olivia", "Liam", "Emma", "Noah", "Ava", "Ethan", "Mia", "Mason", "Sophia", "Lucas", "Isabella", "Logan", "Amelia", "Elijah", "Harper", "Henry", "Evelyn", "Jack", "Grace"],
-    lastNames: ["Smith", "Johnson", "Williams", "Brown", "Jones", "Miller", "Davis", "Wilson", "Anderson", "Taylor"],
+    names: [
+      "William Hulbert",
+      "Miles McClain",
+      "Darlene Schiller",
+      "Christopher Gorrell",
+      "Larry Townley",
+      "Charlotte Johnson",
+      "Robert Young",
+      "Irene Perez",
+      "Rhonda Smith",
+      "Edwin Rock",
+      "James Drapeau",
+      "Daniel Scanlan",
+      "Guadalupe Champagne",
+      "Thomas Giles",
+      "Daphne Fricks",
+    ],
   },
   {
     country: "Australia",
-    count: 30,
-    firstNames: ["Oliver", "Charlotte", "Jack", "Amelia", "Noah", "Mia", "Leo", "Isla", "Henry", "Matilda", "Thomas", "Ruby", "William", "Chloe", "Liam", "Ella", "James", "Sophie", "Ethan", "Evie"],
-    lastNames: ["Smith", "Jones", "Williams", "Brown", "Wilson", "Taylor", "Anderson", "Thomas", "Walker", "Thompson"],
+    names: [
+      "Thomas Nicolay",
+      "Anthony Fennescey",
+      "Charles Greenway",
+      "Ella Gallienne",
+      "Amy Badger",
+      "Abigail Storkey",
+      "Rose Bourchier",
+      "Amber Pedley",
+      "Alex Winder",
+      "Nate Ashburn",
+    ],
   },
   {
     country: "Canada",
-    count: 20,
-    firstNames: ["Liam", "Olivia", "Noah", "Emma", "William", "Charlotte", "Benjamin", "Amelia", "Lucas", "Sofia", "Logan", "Mila", "Ethan", "Chloe", "Jacob", "Leah", "Nathan", "Alice", "Gabriel", "Camille"],
-    lastNames: ["Smith", "Tremblay", "Martin", "Roy", "Wilson", "Gagnon", "Lee", "Brown", "MacDonald", "Bouchard"],
+    names: [
+      "Fred Clements",
+      "Donald Wilkinson",
+      "Irma Smiley",
+      "Pamela Davis",
+      "Malik Phillips",
+      "Allen Clark",
+      "Richard Navarro",
+      "Leah Meyer",
+      "Dorothy Lindstrom",
+      "Christopher Rodriguez",
+      "Harold Reed",
+      "Ernestine Flores",
+    ],
   },
   {
     country: "Mexico",
-    count: 20,
-    firstNames: ["Santiago", "Mateo", "Sebastian", "Leonardo", "Matias", "Sofia", "Valentina", "Regina", "Camila", "Isabella", "Diego", "Daniel", "Maria", "Ximena", "Emiliano", "Alejandro", "Lucia", "Victoria", "Gabriel", "Natalia"],
-    lastNames: ["Hernandez", "Garcia", "Martinez", "Lopez", "Gonzalez", "Rodriguez", "Perez", "Sanchez", "Ramirez", "Torres"],
+    names: [
+      "Bonifacio Martínez",
+      "Luis Pacheco",
+      "Edgardo Guerra",
+      "Gisela Arteaga",
+      "María Dorantes",
+      "José Fernando",
+      "Leonardo González",
+      "Carlos Montiel",
+      "Antonio Silva",
+    ],
   },
   {
     country: "New Zealand",
-    count: 20,
-    firstNames: ["Oliver", "Isla", "Jack", "Charlotte", "Noah", "Amelia", "Leo", "Mila", "Luca", "Ava", "Aria", "Maia", "Tane", "Wiremu", "Aroha", "Mere", "Ethan", "Ruby", "Finn", "Ella"],
-    lastNames: ["Wilson", "Thompson", "Taylor", "Brown", "Rangi", "Williams", "Martin", "Clarke", "Walker", "Ngata"],
+    names: [
+      "Taj Morrice",
+      "Sebastian Mealmaker",
+      "Alexander Phelan",
+      "Lucinda Macandie",
+      "Grace Zadow",
+      "Tristan Tuckson",
+      "Xavier Holroyd",
+      "Hugo Stone-Wigg",
+      "Archie McNamara",
+      "Eliza Beazley",
+      "Ella Morisset",
+      "Luca Langwell",
+    ],
   },
   {
     country: "Puerto Rico",
-    count: 30,
-    firstNames: ["Mateo", "Sofia", "Adrian", "Valeria", "Sebastian", "Camila", "Gabriel", "Isabella", "Daniel", "Lucia", "Diego", "Elena", "Alejandro", "Mariana", "Nicolas", "Andrea", "Samuel", "Victoria", "Luis", "Gabriela"],
-    lastNames: ["Rivera", "Santiago", "Rodriguez", "Martinez", "Hernandez", "Garcia", "Torres", "Diaz", "Ortiz", "Lopez"],
+    names: [
+      "Braulio Bournigal",
+      "Mauro Ávila",
+      "Brandon Pareja",
+      "Rubén Campo",
+      "Marina Flórez",
+      "Angélica Padilla",
+      "Roger Segura",
+    ],
   },
   {
     country: "Cuba",
-    count: 39,
-    firstNames: ["Alejandro", "Camila", "Daniel", "Valentina", "Gabriel", "Sofia", "Mateo", "Isabella", "Adrian", "Lucia", "Leonardo", "Maria", "Javier", "Elena", "Rafael", "Carolina", "Luis", "Daniela", "Carlos", "Paula"],
-    lastNames: ["Rodriguez", "Gonzalez", "Perez", "Hernandez", "Garcia", "Martinez", "Fernandez", "Lopez", "Diaz", "Cruz"],
+    names: [
+      "Elías Salazar",
+      "Antoni Verdú",
+      "Casimiro Álvarez",
+      "Neus Velázquez",
+      "Arantza Blanco",
+      "José Cordero",
+    ],
   },
   {
     country: "South Africa",
-    count: 10,
-    firstNames: ["Sipho", "Thandiwe", "Lethabo", "Naledi", "Kabelo", "Amahle", "Themba", "Nomsa", "Lungelo", "Zanele"],
-    lastNames: ["Dlamini", "Nkosi", "Mokoena", "Ndlovu", "Khumalo", "van der Merwe", "Botha", "Naidoo", "Mahlangu", "Molefe"],
+    names: [
+      "Avinash Kemp",
+      "Sarat Trengove",
+      "Hugh Kalyan",
+      "Alistair Baker",
+      "Demi Pather",
+      "Joyce Nirghin",
+      "Trisha Chohan",
+      "Paul Turok",
+    ],
   },
   {
     country: "Italy",
-    count: 40,
-    firstNames: ["Lorenzo", "Giulia", "Francesco", "Sofia", "Alessandro", "Aurora", "Leonardo", "Ginevra", "Matteo", "Alice", "Andrea", "Emma", "Tommaso", "Vittoria", "Luca", "Beatrice", "Gabriele", "Martina", "Riccardo", "Chiara"],
-    lastNames: ["Rossi", "Russo", "Ferrari", "Esposito", "Bianchi", "Romano", "Colombo", "Ricci", "Marino", "Greco"],
+    names: [
+      "Sirio Poggi",
+      "Remo Cecchi",
+      "Silvano Meloni",
+      "Magda Pace",
+      "Giuliana Fiorentini",
+      "Valerio Festa",
+      "Ferdinando Lenzi",
+      "Romeo Ruggeri",
+      "Luna Bellucci",
+    ],
   },
 ];
 
@@ -74,26 +153,13 @@ function randInt(min: number, max: number) {
 }
 
 function buildPool(): Activity[] {
-  const profilesByCountry = clientGroups.map((group) => {
-    const firstCount = group.firstNames.length;
-    const lastCount = group.lastNames.length;
-
-    return Array.from({ length: group.count }, (_, index) => {
-      // Offset the surname by the first-name position so both parts change on
-      // every entry; this keeps all names distinct within a country.
-      const first = group.firstNames[index % firstCount];
-      const last =
-        group.lastNames[
-          (Math.floor(index / firstCount) + index * 3) % lastCount
-        ];
-
-      return {
-        name: `${first} ${last}`,
-        country: group.country,
-        amount: "",
-      };
-    });
-  });
+  const profilesByCountry = clientGroups.map((group) =>
+    group.names.map((name) => ({
+      name,
+      country: group.country,
+      amount: "",
+    })),
+  );
 
   const pool: Activity[] = [];
 
