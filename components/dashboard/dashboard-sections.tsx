@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { Boxes, ArrowUpRight, ListChecks } from "lucide-react";
-import { useUserCollection } from "@/lib/hooks/use-user-collection";
+import {
+  useActivityHistory,
+  type ActivityEntry,
+  type ActivityFlow,
+} from "@/lib/hooks/use-activity-history";
 import { formatRecordDate } from "@/components/dashboard/record-status";
 
 export function RunningInvestments() {
@@ -32,21 +36,50 @@ export function RunningInvestments() {
   );
 }
 
-type TransactionRecord = {
+const RECENT_FLOWS: ActivityFlow[] = [
+  { key: "transactions", label: "Transaction" },
+  { key: "deposits", label: "Deposit" },
+];
+
+function str(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  return typeof value === "string" ? value : String(value);
+}
+
+type RecentRow = {
   id: string;
-  direction?: string;
-  type?: string;
-  asset?: string;
-  symbol?: string;
-  amount?: string;
-  status?: string;
-  description?: string;
-  createdAt?: unknown;
+  title: string;
+  amount: string;
+  symbol: string;
+  isDebit: boolean;
 };
 
+function toRecentRow(entry: ActivityEntry): RecentRow {
+  const data = entry.data;
+
+  if (entry.flow === "deposits") {
+    const symbol = str(data.symbol || data.asset);
+    return {
+      id: entry.id,
+      title: symbol ? `Deposit · ${symbol}` : "Deposit",
+      amount: str(data.cryptoAmount ?? data.amount),
+      symbol,
+      isDebit: false,
+    };
+  }
+
+  return {
+    id: entry.id,
+    title: str(data.description || data.type) || "Transaction",
+    amount: str(data.amount),
+    symbol: str(data.symbol || data.asset),
+    isDebit: data.direction === "debit",
+  };
+}
+
 export function RecentTransactions() {
-  const { records, loading } = useUserCollection<TransactionRecord>("transactions");
-  const recent = records.slice(0, 5);
+  const { entries, loading } = useActivityHistory(RECENT_FLOWS);
+  const recent = entries.slice(0, 5);
 
   return (
     <div className="dash-card p-6">
@@ -68,29 +101,27 @@ export function RecentTransactions() {
         </div>
       ) : (
         <div className="mt-5 divide-y divide-slate-100">
-          {recent.map((row) => {
-            const isDebit = row.direction === "debit";
-            const symbol = row.symbol || row.asset || "";
-            const amount = row.amount ?? "";
+          {recent.map((entry) => {
+            const row = toRecentRow(entry);
 
             return (
               <div key={row.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-semibold text-slate-800">
-                    {row.description || row.type || "Transaction"}
+                    {row.title}
                   </p>
                   <p className="text-[11.5px] text-slate-400">
-                    {formatRecordDate(row.createdAt)}
+                    {formatRecordDate(entry.createdAt)}
                   </p>
                 </div>
 
                 <span
                   className={`shrink-0 text-[13px] font-bold ${
-                    isDebit ? "text-rose-600" : "text-emerald-600"
+                    row.isDebit ? "text-rose-600" : "text-emerald-600"
                   }`}
                 >
-                  {isDebit ? "−" : "+"}
-                  {amount} {symbol}
+                  {row.isDebit ? "−" : "+"}
+                  {row.amount} {row.symbol}
                 </span>
               </div>
             );

@@ -110,6 +110,13 @@ export async function POST(request: Request) {
   const transactionRef = db
     .collection("walletTransactions")
     .doc(`fund_${idempotencyKey}`);
+  // Mirror of the credit in the user's own deposit history so every
+  // admin-issued deposit is visible on their Transaction History page.
+  const depositRef = db
+    .collection("users")
+    .doc(uid)
+    .collection("deposits")
+    .doc(`admin_deposit_${idempotencyKey}`);
   const rateRef = db
     .collection("adminFundingRateLimits")
     .doc(adminUid);
@@ -238,6 +245,28 @@ export async function POST(request: Request) {
         idempotencyKey,
         createdAt: FieldValue.serverTimestamp(),
       });
+
+      // User-facing deposit entry so admin-issued credits appear in the
+      // member's Transaction History alongside their own deposits.
+      const amountValue = Number(formattedAmount);
+      const depositRecord: Record<string, unknown> = {
+        asset: currency,
+        symbol: currency,
+        network: "Admin credit",
+        cryptoAmount: amountValue,
+        status: "completed",
+        source: "admin",
+        adminUid,
+        note,
+        createdAt: FieldValue.serverTimestamp(),
+      };
+
+      // USDT is pegged 1:1 to USD; other assets have no server-side price.
+      if (currency === "USDT") {
+        depositRecord.usdAmount = amountValue;
+      }
+
+      transaction.create(depositRef, depositRecord);
 
       transaction.create(auditRef, {
         action: "admin_wallet_funding",

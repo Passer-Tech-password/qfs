@@ -113,6 +113,10 @@ export default function AdminFundingPage() {
   const [debitHistory, setDebitHistory] = useState<DebitHistoryRow[]>([]);
   const [loadingDebitHistory, setLoadingDebitHistory] = useState(false);
 
+  const [repairing, setRepairing] = useState(false);
+  const [repairMessage, setRepairMessage] = useState("");
+  const [repairError, setRepairError] = useState("");
+
   // Deep-link support: /admin/funding?uid=<uid> preselects an account so the
   // Debit Account action can be launched from the user management drawer.
   useEffect(() => {
@@ -244,6 +248,44 @@ export default function AdminFundingPage() {
       setDebitHistory([]);
     } finally {
       setLoadingDebitHistory(false);
+    }
+  }
+
+  // ==========================================
+  // REPAIR DEPOSIT HISTORY
+  // ==========================================
+
+  async function backfillDeposits() {
+    if (repairing) return;
+
+    setRepairing(true);
+    setRepairMessage("");
+    setRepairError("");
+
+    try {
+      const token = await getToken();
+
+      const response = await fetch("/api/admin/funding/backfill", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || "Deposit history repair failed.");
+      }
+
+      setRepairMessage(
+        data.message ||
+          `Repair complete: ${data.created ?? 0} added, ${data.skipped ?? 0} already present.`
+      );
+    } catch (e) {
+      setRepairError(
+        e instanceof Error ? e.message : "Deposit history repair failed."
+      );
+    } finally {
+      setRepairing(false);
     }
   }
 
@@ -497,6 +539,60 @@ export default function AdminFundingPage() {
           internal ledger; it does not send cryptocurrency on-chain.
         </p>
       </div>
+
+      {/* Deposit history repair */}
+      <section className="dash-card space-y-3 p-5">
+        <div className="flex items-center gap-2">
+          <span className="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-slate-600">
+            <History size={18} />
+          </span>
+
+          <div>
+            <h3 className="font-bold text-slate-900">
+              Deposit history repair
+            </h3>
+
+            <p className="text-xs text-slate-500">
+              Copy every past administrative funding into the member's
+              Transaction History and Deposit History. Safe to run repeatedly.
+            </p>
+          </div>
+        </div>
+
+        {repairMessage && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"
+          >
+            <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+            {repairMessage}
+          </div>
+        )}
+
+        {repairError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+          >
+            <AlertCircle size={16} className="mt-0.5 shrink-0" />
+            {repairError}
+          </div>
+        )}
+
+        <button
+          onClick={backfillDeposits}
+          disabled={repairing}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          {repairing ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <RefreshCw size={16} />
+          )}
+
+          {repairing ? "Repairing…" : "Repair deposit history"}
+        </button>
+      </section>
 
       {/* Find User */}
       <section className="dash-card space-y-4 p-5">
