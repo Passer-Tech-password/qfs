@@ -80,7 +80,7 @@ function MarketVelocity() {
     <div className="flex min-h-[205px] flex-col rounded-2xl border border-white/15 bg-white/10 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[12.5px] font-semibold text-indigo-100">
-          XLM Market Cap &amp; Velocity
+          XRP Market Cap &amp; Velocity
         </p>
         <span
           className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-bold sm:text-[10px] ${
@@ -111,7 +111,7 @@ function MarketVelocity() {
             viewBox="0 0 400 112"
             preserveAspectRatio="none"
             role="img"
-            aria-label={`24-hour XLM price velocity chart, current velocity ${chart.currentVelocity.toFixed(4)} percent per hour`}
+            aria-label={`24-hour XRP price velocity chart, current velocity ${chart.currentVelocity.toFixed(4)} percent per hour`}
           >
             <defs>
               <linearGradient id="market-area-fill" x1="0" x2="0" y1="0" y2="1">
@@ -158,11 +158,11 @@ function MarketVelocity() {
       <div className="mt-2 grid grid-cols-3 gap-2 border-t border-white/10 pt-2 text-[10px]">
         <div>
           <p className="text-indigo-100/70">Market cap</p>
-          <p className="font-bold text-white">{formatUsd(data?.assets.XLM.marketCapUsd)}</p>
+          <p className="font-bold text-white">{formatUsd(data?.assets.XRP.marketCapUsd)}</p>
         </div>
         <div>
           <p className="text-indigo-100/70">24h volume</p>
-          <p className="font-bold text-white">{formatUsd(data?.assets.XLM.volume24hUsd)}</p>
+          <p className="font-bold text-white">{formatUsd(data?.assets.XRP.volume24hUsd)}</p>
         </div>
         <div>
           <p className="text-indigo-100/70">Velocity / hour</p>
@@ -173,8 +173,8 @@ function MarketVelocity() {
       </div>
       {data && (
         <p className="sr-only" aria-live="polite">
-          Current XLM price: {formatUsd(data.assets.XLM.priceUsd)}. Market cap:{" "}
-          {formatUsd(data.assets.XLM.marketCapUsd)}. Source: {data.source}.
+          Current XRP price: {formatUsd(data.assets.XRP.priceUsd)}. Market cap:{" "}
+          {formatUsd(data.assets.XRP.marketCapUsd)}. Source: {data.source}.
         </p>
       )}
     </div>
