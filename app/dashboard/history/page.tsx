@@ -10,18 +10,7 @@ import { RecordStatusBadge, formatRecordDate } from "@/components/dashboard/reco
 import { RecordTable, RecordTableMessage } from "@/components/dashboard/record-table";
 
 const HISTORY_FLOWS: ActivityFlow[] = [
-  { key: "transactions", label: "Transaction" },
-  { key: "transfers", label: "Transfer" },
   { key: "deposits", label: "Deposit" },
-  { key: "payouts", label: "Payout" },
-  { key: "swaps", label: "Swap" },
-  { key: "fixedDeposits", label: "Fixed Deposit" },
-  { key: "escrows", label: "Escrow" },
-  { key: "disputes", label: "Dispute" },
-  { key: "requests", label: "Request" },
-  { key: "invoices", label: "Invoice" },
-  { key: "bills", label: "Bill" },
-  { key: "tickets", label: "Ticket" },
 ];
 
 function text(value: unknown): string {
@@ -33,6 +22,8 @@ type Summary = {
   title: string;
   amount: string;
   direction: "in" | "out" | "neutral";
+  detail?: string;
+  usd?: string;
 };
 
 function summarise(entry: ActivityEntry): Summary {
@@ -53,12 +44,19 @@ function summarise(entry: ActivityEntry): Summary {
         direction: inbound ? "in" : "out",
       };
     }
-    case "deposits":
+    case "deposits": {
+      const symbol = text(d.asset || d.symbol);
+      const network = text(d.network);
+      const usd = Number(d.usdAmount);
+
       return {
-        title: "Deposit",
-        amount: `${text(d.cryptoAmount ?? d.amount)} ${text(d.asset || d.symbol)}`.trim(),
+        title: symbol || "Deposit",
+        amount: `${text(d.cryptoAmount ?? d.amount)} ${symbol}`.trim(),
         direction: "in",
+        detail: network || undefined,
+        usd: Number.isFinite(usd) && usd > 0 ? `$${usd.toFixed(2)}` : undefined,
       };
+    }
     case "payouts":
       return {
         title: "Payout request",
@@ -147,13 +145,27 @@ export default function HistoryPage() {
                   <span className="font-semibold text-slate-800">{row.flowLabel}</span>
                 ),
               },
-              { header: "Details", render: (row) => summarise(row).title },
+              {
+                header: "Details",
+                render: (row) => {
+                  const summary = summarise(row);
+
+                  return (
+                    <div className="leading-tight">
+                      <p className="font-semibold text-slate-800">{summary.title}</p>
+                      {summary.detail ? (
+                        <p className="mt-0.5 text-[11.5px] text-slate-400">{summary.detail}</p>
+                      ) : null}
+                    </div>
+                  );
+                },
+              },
               {
                 header: "Amount",
                 render: (row) => {
                   const summary = summarise(row);
 
-                  if (!summary.amount) return "—";
+                  if (!summary.amount && !summary.usd) return "—";
 
                   const sign =
                     summary.direction === "out" ? "−" : summary.direction === "in" ? "+" : "";
@@ -165,10 +177,17 @@ export default function HistoryPage() {
                         : "text-slate-700";
 
                   return (
-                    <span className={`font-bold ${color}`}>
-                      {sign}
-                      {summary.amount}
-                    </span>
+                    <div className="leading-tight">
+                      {summary.amount ? (
+                        <p className={`font-bold ${color}`}>
+                          {sign}
+                          {summary.amount}
+                        </p>
+                      ) : null}
+                      {summary.usd ? (
+                        <p className="mt-0.5 text-[11.5px] text-slate-400">{summary.usd} USD</p>
+                      ) : null}
+                    </div>
                   );
                 },
               },
