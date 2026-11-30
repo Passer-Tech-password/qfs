@@ -18,7 +18,7 @@ type WalletItem = {
 
 const wallets: WalletItem[] = [
   { id: "metamask", name: "Metamask", color: "bg-orange-500", glyph: "🦊", icon: "/wallets/metamask.svg", networks: ["Ethereum"], connectionMethod: "Browser extension" },
-  { id: "trust", name: "Trust", color: "bg-blue-500", glyph: "🛡", icon: "/wallets/trust.svg", networks: ["Multi-chain"], connectionMethod: "Mobile app · QR" },
+  { id: "trust", name: "Trust Wallet", color: "bg-blue-500", glyph: "🛡", icon: "/wallets/trust.svg", networks: ["Multi-chain"], connectionMethod: "Mobile app · QR" },
   { id: "coinbase", name: "Coinbase", color: "bg-blue-600", glyph: "C", icon: "/wallets/coinbase.svg", networks: ["Multi-chain"], connectionMethod: "Browser extension · Mobile app" },
   { id: "xumm", name: "Xumm", color: "bg-blue-500", glyph: "✕", icon: "/wallets/xumm.svg", networks: ["XRP Ledger"], connectionMethod: "Mobile app · QR" },
   { id: "cardano", name: "Cardano", color: "bg-blue-700", glyph: "✦", icon: "/wallets/cardano.svg", networks: ["Cardano"], connectionMethod: "Browser extension" },
