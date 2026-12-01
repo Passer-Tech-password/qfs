@@ -592,11 +592,6 @@ export default function QfsCardPage() {
         <p className="mt-0.5 text-[12.5px] text-slate-500">
           Click the preview card or choose any tier below to launch the instant card issuance modal.
         </p>
-        <p className="mt-2 text-[11.5px] font-semibold text-amber-600">
-          Card issuance, card funding, and card payments are not yet available. The preview below is
-          illustrative only — no physical or virtual card is issued.
-        </p>
-
         <div className="mt-5 flex flex-col items-center">
           {/* Card preview */}
           <div className="relative min-h-[200px] w-full max-w-[340px] overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a2540] via-[#1a3a5c] to-[#2a4a7c] p-6 text-white shadow-2xl">
