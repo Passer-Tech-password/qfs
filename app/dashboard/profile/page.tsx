@@ -42,6 +42,12 @@ const ACCOUNT_STATUS_LABELS: Record<string, string> = {
   closed: "Closed",
 };
 
+const KYC_STATUS_LABELS: Record<string, string> = {
+  pending: "Under Review",
+  verified: "Verified",
+  rejected: "Rejected",
+};
+
 // Uploads a single profile image to Cloudinary via an unsigned upload preset.
 async function uploadProfileImage(file: File): Promise<string> {
   if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
@@ -149,8 +155,10 @@ export default function ProfilePage() {
   const accountStatusLabel =
     ACCOUNT_STATUS_LABELS[profile?.status ?? "active"] ?? "Active";
   const kycStatusLabel = profile?.kycStatus
-    ? ACCOUNT_STATUS_LABELS[profile.kycStatus] ?? profile.kycStatus
-    : "Pending";
+    ? KYC_STATUS_LABELS[profile.kycStatus] ?? profile.kycStatus
+    : "Not Verified";
+  const kycVerified = profile?.kycStatus === "verified";
+  const kycPending = profile?.kycStatus === "pending";
 
   const accountStatusTone =
     (profile?.status ?? "active") === "active"
@@ -1288,26 +1296,49 @@ export default function ProfilePage() {
       </div>
 
       {/* Identity Verification KYC banner */}
-      <div className="mt-5 mb-20 flex flex-col items-start gap-4 rounded-2xl border border-amber-200 bg-amber-50 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+      <div
+        className={`mt-5 mb-20 flex flex-col items-start gap-4 rounded-2xl border px-6 py-5 sm:flex-row sm:items-center sm:justify-between ${
+          kycVerified ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"
+        }`}
+      >
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-200/70">
-            <Shield size={20} className="text-amber-700" />
+          <div
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+              kycVerified ? "bg-emerald-200/70" : "bg-amber-200/70"
+            }`}
+          >
+            <Shield size={20} className={kycVerified ? "text-emerald-700" : "text-amber-700"} />
           </div>
           <div>
-            <p className="text-[14px] font-bold text-amber-900">
+            <p
+              className={`text-[14px] font-bold ${
+                kycVerified ? "text-emerald-900" : "text-amber-900"
+              }`}
+            >
               Identity Verification (KYC)
             </p>
-            <p className="mt-0.5 text-[12px] text-amber-800">
-              Complete verification to increase your withdrawal limits and unlock institutional tier
-              vaults.
+            <p
+              className={`mt-0.5 text-[12px] ${
+                kycVerified ? "text-emerald-800" : "text-amber-800"
+              }`}
+            >
+              {kycVerified
+                ? "Your identity is verified. You have full access to higher withdrawal limits and institutional tier vaults."
+                : kycPending
+                  ? "Your KYC documents are under review. We'll notify you once verification is complete."
+                  : "Complete verification to increase your withdrawal limits and unlock institutional tier vaults."}
             </p>
           </div>
         </div>
         <Link
           href="/dashboard/kyc"
-          className="inline-flex w-full shrink-0 items-center justify-center rounded-xl bg-amber-500 px-5 py-2.5 text-[13px] font-bold text-white shadow-lg shadow-amber-500/25 transition hover:bg-amber-600 sm:w-auto"
+          className={`inline-flex w-full shrink-0 items-center justify-center rounded-xl px-5 py-2.5 text-[13px] font-bold text-white shadow-lg transition sm:w-auto ${
+            kycVerified
+              ? "bg-emerald-500 shadow-emerald-500/25 hover:bg-emerald-600"
+              : "bg-amber-500 shadow-amber-500/25 hover:bg-amber-600"
+          }`}
         >
-          Verify Identity →
+          {kycVerified ? "View Documents →" : kycPending ? "View Status →" : "Verify Identity →"}
         </Link>
       </div>
     </div>

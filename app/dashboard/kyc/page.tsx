@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { submitKycRequest } from "@/lib/firebase/account-security";
+import { useUserProfile } from "@/lib/hooks/use-user-profile";
 
 const idTypes = [
   { id: "passport", label: "Passport", icon: FileText },
@@ -24,6 +25,13 @@ const idTypes = [
 ];
 
 export default function KycPage() {
+  const { profile } = useUserProfile();
+  const kycStatus = profile?.kycStatus ?? null;
+
+  // Resubmission is only possible when nothing is pending or verified, so an
+  // in-review or verified member can never overwrite their own submission.
+  const canSubmit = kycStatus !== "pending" && kycStatus !== "verified";
+
   const [selectedId, setSelectedId] = useState("permit");
   const [idNumber, setIdNumber] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -67,6 +75,15 @@ export default function KycPage() {
   // Submit KYC request
   async function handleSubmit() {
     if (submitting) return;
+
+    if (!canSubmit) {
+      setError(
+        kycStatus === "verified"
+          ? "Your identity is already verified."
+          : "Your documents are already under review.",
+      );
+      return;
+    }
 
     if (!idNumber.trim()) {
       setError("Enter the number printed on your ID.");
@@ -117,16 +134,48 @@ await submitKycRequest({
     <div className="mx-auto max-w-[560px]">
       <div className="dash-card p-7">
 
-        {/* Review alert */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-          <AlertCircle
-            size={18}
-            className="mt-0.5 shrink-0 text-amber-500"
-          />
-          <p className="text-[12.5px] font-medium text-amber-800">
-            Your documents are under review. Submitting below will update your pending request.
-          </p>
-        </div>
+        {/* Verification status */}
+        {kycStatus === "verified" ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+            <CheckCircle2
+              size={18}
+              className="mt-0.5 shrink-0 text-emerald-600"
+            />
+            <p className="text-[12.5px] font-medium text-emerald-800">
+              Verified — your identity has been confirmed.
+            </p>
+          </div>
+        ) : kycStatus === "pending" ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <AlertCircle
+              size={18}
+              className="mt-0.5 shrink-0 text-amber-500"
+            />
+            <p className="text-[12.5px] font-medium text-amber-800">
+              Under Review — your documents are being reviewed. We&apos;ll notify you once verification is complete.
+            </p>
+          </div>
+        ) : kycStatus === "rejected" ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+            <AlertCircle
+              size={18}
+              className="mt-0.5 shrink-0 text-rose-500"
+            />
+            <p className="text-[12.5px] font-medium text-rose-700">
+              Verification rejected — please review your details and resubmit your documents.
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <AlertCircle
+              size={18}
+              className="mt-0.5 shrink-0 text-amber-500"
+            />
+            <p className="text-[12.5px] font-medium text-amber-800">
+              Not Verified — submit your documents below to start identity verification.
+            </p>
+          </div>
+        )}
 
         {/* Select ID Type */}
         <div className="mt-6">
@@ -303,7 +352,7 @@ await submitKycRequest({
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={submitting}
+          disabled={submitting || !canSubmit}
           className="dash-submit mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[14px] font-bold disabled:opacity-70"
         >
           {submitting ? (
@@ -311,10 +360,20 @@ await submitKycRequest({
               <LoaderCircle className="animate-spin" size={16} />
               Submitting…
             </>
+          ) : !canSubmit ? (
+            kycStatus === "verified" ? "Identity Verified" : "Under Review"
           ) : (
             "Submit for Review"
           )}
         </button>
+
+        {!canSubmit && (
+          <p className="mt-3 text-center text-[11.5px] text-slate-500">
+            {kycStatus === "verified"
+              ? "Your identity is already verified. No further action is needed."
+              : "Your documents are under review. You can resubmit if verification is rejected."}
+          </p>
+        )}
 
       </div>
     </div>

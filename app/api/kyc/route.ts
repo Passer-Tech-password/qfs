@@ -110,6 +110,19 @@ export async function POST(request: NextRequest) {
         createdAt: FieldValue.serverTimestamp(),
       });
 
+    // Reflect the submission on the account profile so the user's KYC status
+    // moves to "Under Review" everywhere it is displayed.
+    await db
+      .collection("users")
+      .doc(decoded.uid)
+      .set(
+        {
+          kycStatus: "pending",
+          kycSubmittedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+
     return NextResponse.json({
       success: true,
       requestId: record.id,

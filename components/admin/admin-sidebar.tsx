@@ -10,6 +10,7 @@ import {
   FileEdit,
   Activity,
   ShieldAlert,
+  ShieldCheck,
   Bell,
   Settings,
   Wallet,
@@ -24,6 +25,7 @@ const NAV = [
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/activities", label: "Activities", icon: Activity },
   { href: "/admin/requests", label: "Money Requests", icon: ArrowLeftRight },
+  { href: "/admin/kyc", label: "KYC Verification", icon: ShieldCheck },
 
   // Account Funding
   { href: "/admin/funding", label: "Account Funding", icon: Wallet },
