@@ -5,7 +5,7 @@ import { MessageCircle } from "lucide-react";
 
 export function ChatWidget() {
   return (
-    <div className="fixed bottom-5 right-5 z-30 flex flex-col items-end gap-3">
+    <div className="fixed bottom-5 right-5 z-[35] flex flex-col items-end gap-3">
       <div className="flex items-center gap-2 rounded-full bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg">
         <MessageCircle size={13} />
         Live support
