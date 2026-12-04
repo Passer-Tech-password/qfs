@@ -6,15 +6,32 @@ import { getFirebaseAdmin } from "@/lib/firebase/admin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type VerificationStatus = "success" | "invalid" | "expired" | "error";
+
 export async function GET(request: NextRequest) {
   const loginUrl = new URL("/login", request.url);
+
+  // The in-app verification screen calls this endpoint and expects JSON back.
+  // Email links and direct visits fall back to a redirect to the sign-in page.
+  const wantsJson = (request.headers.get("accept") ?? "").includes(
+    "application/json",
+  );
+
+  function respond(status: VerificationStatus) {
+    if (wantsJson) {
+      return NextResponse.json({ status });
+    }
+
+    loginUrl.searchParams.set("verification", status);
+
+    return NextResponse.redirect(loginUrl);
+  }
 
   try {
     const token = request.nextUrl.searchParams.get("token");
 
     if (!token || !/^[a-f0-9]{64}$/.test(token)) {
-      loginUrl.searchParams.set("verification", "invalid");
-      return NextResponse.redirect(loginUrl);
+      return respond("invalid");
     }
 
     const tokenHash = createHash("sha256")
@@ -30,8 +47,7 @@ export async function GET(request: NextRequest) {
     const tokenSnapshot = await tokenRef.get();
 
     if (!tokenSnapshot.exists) {
-      loginUrl.searchParams.set("verification", "invalid");
-      return NextResponse.redirect(loginUrl);
+      return respond("invalid");
     }
 
     const tokenData = tokenSnapshot.data()!;
@@ -39,15 +55,13 @@ export async function GET(request: NextRequest) {
     if (tokenData.expiresAt.toMillis() < Date.now()) {
       await tokenRef.delete();
 
-      loginUrl.searchParams.set("verification", "expired");
-      return NextResponse.redirect(loginUrl);
+      return respond("expired");
     }
 
     const user = await auth.getUser(tokenData.uid);
 
     if (user.email?.toLowerCase() !== tokenData.email) {
-      loginUrl.searchParams.set("verification", "invalid");
-      return NextResponse.redirect(loginUrl);
+      return respond("invalid");
     }
 
     await auth.updateUser(tokenData.uid, {
@@ -64,15 +78,11 @@ export async function GET(request: NextRequest) {
 
     await tokenRef.delete();
 
-    loginUrl.searchParams.set("verification", "success");
-
-    return NextResponse.redirect(loginUrl);
+    return respond("success");
 
   } catch (error) {
     console.error("Email verification error:", error);
 
-    loginUrl.searchParams.set("verification", "error");
-
-    return NextResponse.redirect(loginUrl);
+    return respond("error");
   }
 }

@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
     const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
 
     const verificationUrl = new URL(
-      "/api/auth/verify-email",
+      "/verify-email",
       process.env.APP_URL
     );
 
