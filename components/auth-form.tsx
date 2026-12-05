@@ -417,18 +417,18 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       // SIGN OUT AND WAIT FOR EMAIL VERIFICATION
       // ==========================================
 
-      setMessage({
-        type: "success",
-        text: `Your account has been created successfully! A verification email has been sent to ${email}. Please check your inbox and spam folder. The verification link expires in 24 hours.`,
-      });
-
       // IMPORTANT: Do not leave the newly registered user signed in.
       await signOut(auth);
 
       // Clear the registration form after signing out.
       formElement.reset();
 
-      // Do not redirect to the dashboard yet.
+      // The account was created and the verification email was dispatched,
+      // so send the user to the dedicated "check your email" page.
+      router.push(
+        `/register/check-email?email=${encodeURIComponent(email)}`
+      );
+
       return;
 
     } catch (error) {

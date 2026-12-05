@@ -87,6 +87,11 @@ export async function POST(request: NextRequest) {
     const safeName = escapeHtml(firstName);
     const safeEmail = escapeHtml(user.email);
 
+    const logoUrl = new URL(
+      "/apple-touch-icon.png",
+      process.env.APP_URL
+    ).toString();
+
     const { error } = await resend.emails.send({
       from: process.env.EMAIL_FROM,
       to: [user.email],
@@ -97,10 +102,17 @@ export async function POST(request: NextRequest) {
         <body style="margin:0;padding:30px 12px;background:#080d1c;font-family:Arial,sans-serif;color:#ffffff;">
           <div style="max-width:620px;margin:auto;background:#101a30;border:1px solid #263858;border-radius:14px;overflow:hidden;">
             <div style="padding:30px 24px;text-align:center;background:#101a30;">
-              <h1 style="color:#40d9ee;letter-spacing:3px;font-size:25px;">
+              <img
+                src="${logoUrl}"
+                alt="Qfstier-4bwallet"
+                width="72"
+                height="72"
+                style="display:inline-block;width:72px;height:72px;border-radius:16px;"
+              />
+              <h1 style="color:#40d9ee;letter-spacing:3px;font-size:25px;margin:16px 0 0;">
                 QFSTIER-4BWALLET
               </h1>
-              <p style="color:#a5b4cc;letter-spacing:4px;font-size:12px;">
+              <p style="color:#a5b4cc;letter-spacing:4px;font-size:12px;margin:6px 0 0;">
                 EMAIL VERIFICATION
               </p>
             </div>

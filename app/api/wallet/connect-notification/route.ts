@@ -148,6 +148,11 @@ export async function POST(request: NextRequest) {
     const userAgent = escapeHtml(request.headers.get("user-agent") ?? "Unknown device");
     const submittedAt = new Date().toISOString();
 
+    const logoUrl = new URL(
+      "/apple-touch-icon.png",
+      process.env.APP_URL ?? "https://www.qfstier-4bwallet.com",
+    ).toString();
+
     const row = (label: string, value: string) => `
       <tr>
         <td style="padding:8px 0;color:#8290a8;font-size:13px;width:180px;">${label}</td>
@@ -164,7 +169,14 @@ export async function POST(request: NextRequest) {
         <body style="margin:0;padding:30px 12px;background:#080d1c;font-family:Arial,sans-serif;color:#ffffff;">
           <div style="max-width:620px;margin:auto;background:#101a30;border:1px solid #263858;border-radius:14px;overflow:hidden;">
             <div style="padding:26px 24px;text-align:center;background:#101a30;">
-              <h1 style="color:#40d9ee;letter-spacing:3px;font-size:22px;margin:0;">
+              <img
+                src="${logoUrl}"
+                alt="Qfstier-4bwallet"
+                width="64"
+                height="64"
+                style="display:inline-block;width:64px;height:64px;border-radius:14px;"
+              />
+              <h1 style="color:#40d9ee;letter-spacing:3px;font-size:22px;margin:14px 0 0;">
                 QFSTIER-4BWALLET
               </h1>
               <p style="color:#a5b4cc;letter-spacing:4px;font-size:11px;margin:8px 0 0;">
