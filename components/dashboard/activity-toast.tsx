@@ -225,8 +225,11 @@ export function ActivityToast() {
 
   return (
     <div
-      className={`pointer-events-auto fixed bottom-5 left-5 z-30 w-[300px] max-w-[calc(100vw-2.5rem)] rounded-2xl border border-emerald-100 bg-white p-3.5 shadow-xl transition-all duration-300 ${
-        visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+      aria-hidden={!visible}
+      className={`fixed bottom-5 left-5 z-30 w-[300px] max-w-[calc(100vw-2.5rem)] rounded-2xl border border-emerald-100 bg-white p-3.5 shadow-xl transition-all duration-300 ${
+        visible
+          ? "pointer-events-auto translate-y-0 opacity-100"
+          : "pointer-events-none translate-y-2 opacity-0"
       }`}
     >
       <div className="flex items-start gap-3">

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Bitcoin, DollarSign, Sparkles, Zap, ArrowUpRight } from "lucide-react";
 import {
   useWalletBalances,
@@ -98,9 +99,12 @@ export function AvailableBalances() {
           <h2 className="text-[18px] font-bold text-slate-900">Available Balances</h2>
           <p className="mt-0.5 text-[12.5px] text-slate-500">Real-time asset valuations and 24h market movements</p>
         </div>
-        <button className="inline-flex items-center gap-1 text-[13px] font-semibold text-indigo-600 hover:text-indigo-700">
+        <Link
+          href="/dashboard/swap"
+          className="inline-flex items-center gap-1 text-[13px] font-semibold text-indigo-600 hover:text-indigo-700"
+        >
           Exchange Assets <ArrowUpRight size={14} />
-        </button>
+        </Link>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
