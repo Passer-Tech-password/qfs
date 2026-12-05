@@ -27,7 +27,7 @@ type PlatformSettings = {
 
 const DEFAULT_SETTINGS: PlatformSettings = {
   platformName: "Qfstier-4bwallet",
-  supportEmail: "support@example.com",
+  supportEmail: "tickets@qfstier-4bwallet.p.tawk.email",
   defaultCurrency: "USD",
   requireAdmin2fa: true,
   emailAlertsFailedLogins: true,

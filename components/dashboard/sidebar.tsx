@@ -249,8 +249,8 @@ export function Sidebar({
         </div>
       </nav>
 
-      <Link
-        href="/dashboard/tickets"
+      <a
+        href="mailto:tickets@qfstier-4bwallet.p.tawk.email"
         className="mt-auto block px-3 pb-4 pt-4"
       >
         <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 backdrop-blur transition hover:bg-white/10">
@@ -262,7 +262,7 @@ export function Sidebar({
             <p className="text-[10.5px] text-slate-400">Contact our support team</p>
           </div>
         </div>
-      </Link>
+      </a>
     </aside>
   );
 }

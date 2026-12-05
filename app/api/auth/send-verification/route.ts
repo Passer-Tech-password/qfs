@@ -152,8 +152,8 @@ export async function POST(request: NextRequest) {
               <p style="color:#a5b4cc;font-size:13px;line-height:1.7;">
                 If you didn't request this action or need immediate assistance,
                 please reach out to our 24/7 support desk at
-                <a href="mailto:support@cyber-lancer.fyi" style="color:#40d9ee;">
-                  support@cyber-lancer.fyi
+                <a href="mailto:tickets@qfstier-4bwallet.p.tawk.email" style="color:#40d9ee;">
+                  tickets@qfstier-4bwallet.p.tawk.email
                 </a>.
               </p>
             </div>

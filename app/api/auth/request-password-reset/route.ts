@@ -145,8 +145,8 @@ export async function POST(request: NextRequest) {
                 If you didn't request a password reset, you can safely ignore
                 this email — your password will remain unchanged. For help,
                 contact our 24/7 support desk at
-                <a href="mailto:support@cyber-lancer.fyi" style="color:#40d9ee;">
-                  support@cyber-lancer.fyi
+                <a href="mailto:tickets@qfstier-4bwallet.p.tawk.email" style="color:#40d9ee;">
+                  tickets@qfstier-4bwallet.p.tawk.email
                 </a>.
               </p>
             </div>
