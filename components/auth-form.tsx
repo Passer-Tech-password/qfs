@@ -122,6 +122,15 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
 
   const [showPassword, setShowPassword] = useState(false);
 
+  // Forgot-password panel state.
+  const [forgotMode, setForgotMode] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetPending, setResetPending] = useState(false);
+  const [resetMessage, setResetMessage] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+
   const [verificationNotice, setVerificationNotice] = useState<{
     type: "success" | "error";
     title: string;
@@ -459,6 +468,131 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     }
   }
 
+  // Requests a branded password-reset email for the provided address.
+  async function handleResetRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (resetPending) return;
+
+    const email = resetEmail.trim().toLowerCase();
+
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setResetMessage({
+        type: "error",
+        text: "Please enter a valid email address.",
+      });
+      return;
+    }
+
+    setResetPending(true);
+    setResetMessage(null);
+
+    try {
+      const response = await fetch("/api/auth/request-password-reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      const result = (await response.json().catch(() => null)) as
+        | { message?: string; error?: string }
+        | null;
+
+      if (!response.ok) {
+        throw new Error(
+          result?.error ||
+            "We couldn't send the reset link. Please try again.",
+        );
+      }
+
+      setResetMessage({
+        type: "success",
+        text:
+          result?.message ||
+          "If an account exists for that email, a password reset link is on its way.",
+      });
+      setResetEmail("");
+    } catch (error) {
+      setResetMessage({
+        type: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Something went wrong. Please try again.",
+      });
+    } finally {
+      setResetPending(false);
+    }
+  }
+
+  // Forgot-password view: replaces the sign-in form with a compact reset
+  // request form, keeping the user inside the existing auth card.
+  if (!isRegister && forgotMode) {
+    return (
+      <form className="mt-5 space-y-3.5" onSubmit={handleResetRequest}>
+        <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/5 px-4 py-3">
+          <p className="text-[12px] font-extrabold text-cyan-100">
+            Reset your password
+          </p>
+          <p className="mt-1 text-[10px] leading-relaxed text-cyan-200/80">
+            Enter the email address linked to your account and we&apos;ll send
+            you a secure reset link.
+          </p>
+        </div>
+
+        <Field id="resetEmail" label="EMAIL ADDRESS" icon={<Mail size={14} />}>
+          <input
+            autoComplete="email"
+            className={inputClass}
+            id="resetEmail"
+            name="resetEmail"
+            onChange={(event) => setResetEmail(event.target.value)}
+            placeholder="Enter your account email"
+            required
+            type="email"
+            value={resetEmail}
+          />
+        </Field>
+
+        {resetMessage && (
+          <p
+            aria-live="polite"
+            className={`rounded-lg border px-3 py-2.5 text-[10px] leading-relaxed ${
+              resetMessage.type === "error"
+                ? "border-rose-300/25 bg-rose-300/10 text-rose-100"
+                : "border-emerald-300/25 bg-emerald-300/10 text-emerald-100"
+            }`}
+            role={resetMessage.type === "error" ? "alert" : "status"}
+          >
+            {resetMessage.text}
+          </p>
+        )}
+
+        <button
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-500 px-4 text-[11px] font-extrabold text-white shadow-lg shadow-cyan-500/25 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-70"
+          disabled={resetPending}
+          type="submit"
+        >
+          {resetPending ? (
+            <LoaderCircle aria-hidden="true" className="animate-spin" size={15} />
+          ) : null}
+          {resetPending ? "Sending…" : "Send reset link"}
+        </button>
+
+        <button
+          className="block w-full text-center text-[10px] font-bold text-slate-300 transition hover:text-white"
+          onClick={() => {
+            setForgotMode(false);
+            setResetMessage(null);
+          }}
+          type="button"
+        >
+          ← Back to sign in
+        </button>
+      </form>
+    );
+  }
+
   return (
     <>
       {verificationNotice && (
@@ -712,6 +846,20 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           )}
         </button>
       </Field>
+
+      <div className="-mt-1 flex justify-end">
+        <button
+          className="text-[10px] font-bold text-cyan-300 transition hover:text-cyan-200"
+          onClick={() => {
+            setForgotMode(true);
+            setResetMessage(null);
+            setResetEmail("");
+          }}
+          type="button"
+        >
+          Forgot password?
+        </button>
+      </div>
         </>
       )}
 
