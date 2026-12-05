@@ -6,6 +6,7 @@ import {
   RefreshCw,
   Check,
   X,
+  Eye,
   LoaderCircle,
   AlertCircle,
   History,
@@ -13,9 +14,11 @@ import {
 } from "lucide-react";
 import {
   loadKycSubmissions,
+  loadKycDocuments,
   settleKycSubmission,
   syncKycStatuses,
   type KycSubmission,
+  type KycDocuments,
 } from "@/lib/firebase/admin-kyc";
 import { formatRecordDate } from "@/components/dashboard/record-status";
 
@@ -48,6 +51,33 @@ function KycStatusBadge({ status }: { status?: string }) {
   );
 }
 
+/** A single uploaded document rendered inside the KYC review viewer. */
+function DocumentPreview({ label, url }: { label: string; url: string }) {
+  return (
+    <figure className="overflow-hidden rounded-xl border border-[#eef0f6]">
+      <figcaption className="flex items-center justify-between border-b border-[#eef0f6] bg-slate-50/60 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+        {label}
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold normal-case tracking-normal text-cyan-600 hover:underline"
+        >
+          Open
+        </a>
+      </figcaption>
+      <a href={url} target="_blank" rel="noreferrer" className="block bg-slate-100">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={url}
+          alt={`${label} document`}
+          className="mx-auto max-h-[60vh] w-full object-contain"
+        />
+      </a>
+    </figure>
+  );
+}
+
 export default function AdminKycPage() {
   const [submissions, setSubmissions] = useState<KycSubmission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,6 +89,12 @@ export default function AdminKycPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [syncError, setSyncError] = useState("");
+
+  // Document viewer state: the submission being inspected plus its signed URLs.
+  const [viewing, setViewing] = useState<KycSubmission | null>(null);
+  const [viewerDocuments, setViewerDocuments] = useState<KycDocuments | null>(null);
+  const [viewerLoading, setViewerLoading] = useState(false);
+  const [viewerError, setViewerError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,6 +113,18 @@ export default function AdminKycPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Close the document viewer on Escape for keyboard accessibility.
+  useEffect(() => {
+    if (!viewing) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") closeViewer();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [viewing]);
 
   function showToast(message: string) {
     setToast(message);
@@ -118,6 +166,30 @@ export default function AdminKycPage() {
     } finally {
       setSyncing(false);
     }
+  }
+
+  async function openViewer(submission: KycSubmission) {
+    setViewing(submission);
+    setViewerDocuments(null);
+    setViewerError(null);
+    setViewerLoading(true);
+
+    try {
+      setViewerDocuments(await loadKycDocuments(submission));
+    } catch (caught) {
+      setViewerError(
+        caught instanceof Error ? caught.message : "Failed to load the documents.",
+      );
+    } finally {
+      setViewerLoading(false);
+    }
+  }
+
+  function closeViewer() {
+    setViewing(null);
+    setViewerDocuments(null);
+    setViewerError(null);
+    setViewerLoading(false);
   }
 
   const visible = submissions.filter((s) => {
@@ -240,6 +312,13 @@ export default function AdminKycPage() {
                     <td className="px-5 py-3.5 align-top">
                       <div className="flex items-center gap-1.5">
                         <button
+                          onClick={() => openViewer(submission)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-200"
+                        >
+                          <Eye size={12} />
+                          View
+                        </button>
+                        <button
                           onClick={() => review(submission, "verified")}
                           disabled={actingId === submission.id || submission.status === "verified"}
                           className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-600 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
@@ -317,6 +396,71 @@ export default function AdminKycPage() {
           {syncing ? "Syncing…" : "Sync KYC statuses"}
         </button>
       </section>
+
+      {/* Document viewer */}
+      {viewing && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 sm:p-6"
+          onClick={closeViewer}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`KYC documents for ${viewing.userLabel}`}
+            className="my-4 w-full max-w-3xl rounded-2xl bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#eef0f6] px-5 py-4">
+              <div>
+                <h3 className="text-[15px] font-bold text-slate-900">
+                  {viewing.userLabel}
+                </h3>
+                <p className="text-[11.5px] text-slate-500">
+                  {ID_TYPE_LABELS[viewing.idType] ?? (viewing.idType || "—")} ·{" "}
+                  {viewing.idNumber || "—"} · {formatRecordDate(viewing.createdAt)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <KycStatusBadge status={viewing.status} />
+                <button
+                  onClick={closeViewer}
+                  aria-label="Close"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="px-5 py-4">
+              {viewerLoading ? (
+                <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
+                  <LoaderCircle size={16} className="animate-spin" /> Loading documents…
+                </div>
+              ) : viewerError ? (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-500" />
+                  <p className="text-[12.5px] text-rose-700">{viewerError}</p>
+                </div>
+              ) : viewerDocuments &&
+                (viewerDocuments.front || viewerDocuments.back) ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {viewerDocuments.front && (
+                    <DocumentPreview label="Front" url={viewerDocuments.front} />
+                  )}
+                  {viewerDocuments.back && (
+                    <DocumentPreview label="Back" url={viewerDocuments.back} />
+                  )}
+                </div>
+              ) : (
+                <p className="py-12 text-center text-sm text-slate-500">
+                  No documents were attached to this submission.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-slate-900 px-5 py-3 text-[13px] font-semibold text-white shadow-xl">

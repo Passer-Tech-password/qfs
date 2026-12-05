@@ -3,6 +3,14 @@
 import { collection, getDocs, type Firestore } from "firebase/firestore";
 import { getFirebaseClients } from "@/lib/firebase/client";
 
+/** Cloudinary reference to one uploaded KYC document. */
+export type KycDocumentRef = {
+  publicId: string;
+  format: string;
+  resourceType: string;
+  deliveryType: string;
+};
+
 /** A single KYC submission collected from a member's `kyc` subcollection. */
 export type KycSubmission = {
   id: string;
@@ -12,7 +20,28 @@ export type KycSubmission = {
   idNumber: string;
   status: string;
   createdAt: unknown;
+  frontDocument: KycDocumentRef | null;
+  backDocument: KycDocumentRef | null;
 };
+
+/** Signed URLs for the documents attached to a submission. */
+export type KycDocuments = {
+  front: string | null;
+  back: string | null;
+};
+
+function toDocumentRef(value: unknown): KycDocumentRef | null {
+  if (!value || typeof value !== "object") return null;
+  const data = value as Record<string, unknown>;
+  const publicId = typeof data.publicId === "string" ? data.publicId : "";
+  if (!publicId) return null;
+  return {
+    publicId,
+    format: typeof data.format === "string" ? data.format : "",
+    resourceType: typeof data.resourceType === "string" ? data.resourceType : "image",
+    deliveryType: typeof data.deliveryType === "string" ? data.deliveryType : "authenticated",
+  };
+}
 
 function toMillis(value: unknown): number {
   const timestamp = value as { toMillis?: () => number; toDate?: () => Date } | null;
@@ -65,6 +94,8 @@ export async function loadKycSubmissions(): Promise<KycSubmission[]> {
             idNumber: String(data.idNumber ?? ""),
             status: String(data.status ?? "pending"),
             createdAt: data.createdAt,
+            frontDocument: toDocumentRef(data.frontDocument),
+            backDocument: toDocumentRef(data.backDocument),
           });
         });
       } catch {
@@ -106,6 +137,39 @@ export async function settleKycSubmission(
   if (!response.ok) {
     throw new Error(result.error || "Failed to review the KYC submission.");
   }
+}
+
+/**
+ * Resolves signed, time-limited URLs for the documents attached to a KYC
+ * submission. Uploaded documents are stored as private Cloudinary assets, so
+ * the server signs each URL on the admin's behalf before it can be displayed.
+ */
+export async function loadKycDocuments(
+  submission: KycSubmission,
+): Promise<KycDocuments> {
+  const { auth } = getFirebaseClients();
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("Authentication required.");
+  }
+
+  const token = await user.getIdToken();
+  const params = new URLSearchParams({ uid: submission.uid, id: submission.id });
+  const response = await fetch(`/api/admin/kyc/document?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  const result = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    documents?: KycDocuments;
+  };
+
+  if (!response.ok || !result.documents) {
+    throw new Error(result.error || "Failed to load the KYC documents.");
+  }
+
+  return result.documents;
 }
 
 /**
