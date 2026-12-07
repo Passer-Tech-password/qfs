@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { FileText, FileCode, Scale, ShieldCheck, Eye, Download, X } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 
@@ -502,23 +502,66 @@ const filters: { id: Filter; label: string; count?: number }[] = [
   { id: "audit", label: "Security Audits" },
 ];
 
+function SpecPopout({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col overflow-hidden rounded-3xl border border-[#2a3148] bg-[#0c111d] shadow-2xl shadow-black/60">
+      <div className="border-b border-[#1f2738] bg-[#0a0f1c] px-6 py-5">
+        <div className="flex items-center justify-between gap-3">
+          <span
+            className={`inline-flex rounded-full px-3 py-1 text-[9px] font-extrabold tracking-wider ring-1 ${doc.badgeTone}`}
+          >
+            {doc.badge}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close reader"
+            className="rounded-lg border border-[#2a3148] p-1.5 text-slate-400 transition hover:text-white"
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <h3 className="mt-3 text-[18px] font-bold leading-tight text-white">{doc.readerTitle}</h3>
+        <p className="mt-1.5 text-[12px] leading-[1.6] text-slate-400">{doc.subtitle}</p>
+      </div>
+
+      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        {doc.content.map((block, i) => (
+          <ReaderBlock key={i} block={block} />
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f2738] bg-[#0a0f1c] px-6 py-4">
+        <p className="text-[10px] font-semibold tracking-wide text-slate-500">{doc.meta}</p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => downloadPdf(doc)}
+            className={`inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r ${doc.pdfGradient} px-3.5 py-2 text-[11.5px] font-bold text-white transition hover:brightness-110`}
+          >
+            <Download size={13} /> Download
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a3148] px-3.5 py-2 text-[11.5px] font-bold text-slate-300 transition hover:text-white"
+          >
+            Close Reader
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function WhitepaperPage() {
   const [filter, setFilter] = useState<Filter>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(docs[0].id);
-  const readerRef = useRef<HTMLDivElement>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const visible = filter === "all" ? docs : docs.filter((d) => d.category === filter);
-  const selected = docs.find((d) => d.id === selectedId) ?? null;
 
   function openReader(doc: Doc) {
     setSelectedId(doc.id);
-    // Only jump to the reader on small screens, where it stacks below the cards.
-    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
-      window.setTimeout(
-        () => readerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-        60,
-      );
-    }
   }
 
   return (
@@ -564,138 +607,70 @@ export default function WhitepaperPage() {
         </div>
       </section>
 
-      {/* Document cards + reader */}
+      {/* Document cards */}
       <section className="px-5 pb-20">
         <div className="mx-auto grid max-w-[1200px] items-start gap-6 lg:grid-cols-2">
-          <div className="space-y-6">
-            {visible.map((doc) => {
-              const Icon = doc.icon;
-              return (
-                <article
-                  key={doc.id}
-                  className="flex flex-col rounded-3xl border border-[#242b3a] bg-[#101522] p-7 transition hover:border-violet-500/40"
-                >
-                  <div className="flex items-start justify-between gap-4">
+          {visible.map((doc) => {
+            const Icon = doc.icon;
+            const isOpen = selectedId === doc.id;
+            return (
+              <article
+                key={doc.id}
+                className="relative flex flex-col overflow-hidden rounded-3xl border border-[#242b3a] bg-[#101522] p-7 transition hover:border-violet-500/40"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <span
+                    className={`grid h-14 w-14 place-items-center rounded-2xl ${doc.iconBg} text-white shadow-lg`}
+                  >
+                    <Icon size={26} />
+                  </span>
+                  <div className="text-right">
                     <span
-                      className={`grid h-14 w-14 place-items-center rounded-2xl ${doc.iconBg} text-white shadow-lg`}
+                      className={`inline-flex rounded-full px-3 py-1 text-[9px] font-extrabold tracking-wider ring-1 ${doc.badgeTone}`}
                     >
-                      <Icon size={26} />
+                      {doc.badge}
                     </span>
-                    <div className="text-right">
+                    {doc.hash && (
+                      <p className="mt-1.5 font-mono text-[9px] text-slate-500">{doc.hash}</p>
+                    )}
+                  </div>
+                </div>
+
+                <h3 className="mt-5 text-[20px] font-bold leading-tight text-white">{doc.title}</h3>
+                <p className="mt-3 text-[13px] leading-[1.7] text-slate-400">{doc.description}</p>
+
+                <ul className="mt-5 space-y-2">
+                  {doc.bullets.map((b) => (
+                    <li key={b.text} className="flex items-center gap-2.5 text-[12.5px]">
                       <span
-                        className={`inline-flex rounded-full px-3 py-1 text-[9px] font-extrabold tracking-wider ring-1 ${doc.badgeTone}`}
-                      >
-                        {doc.badge}
-                      </span>
-                      {doc.hash && (
-                        <p className="mt-1.5 font-mono text-[9px] text-slate-500">{doc.hash}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <h3 className="mt-5 text-[20px] font-bold leading-tight text-white">
-                    {doc.title}
-                  </h3>
-                  <p className="mt-3 text-[13px] leading-[1.7] text-slate-400">{doc.description}</p>
-
-                  <ul className="mt-5 space-y-2">
-                    {doc.bullets.map((b) => (
-                      <li key={b.text} className="flex items-center gap-2.5 text-[12.5px]">
-                        <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${b.tone.replace("text-", "bg-")}`}
-                        />
-                        <span className="text-slate-300">{b.text}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="mt-7 flex gap-3 border-t border-[#1f2738] pt-6">
-                    <button
-                      type="button"
-                      onClick={() => openReader(doc)}
-                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl border bg-[#0c111d] px-4 py-3 text-[12.5px] font-bold transition ${doc.readTone}`}
-                    >
-                      <Eye size={15} /> Read Specs
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => downloadPdf(doc)}
-                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${doc.pdfGradient} px-4 py-3 text-[12.5px] font-bold text-white shadow-lg transition hover:brightness-110`}
-                    >
-                      <Download size={15} /> Download PDF
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
-          {/* Reader panel */}
-          <div ref={readerRef} className="scroll-mt-24 lg:sticky lg:top-24">
-            {selected ? (
-              <aside className="overflow-hidden rounded-3xl border border-[#242b3a] bg-[#0c111d] shadow-2xl shadow-black/40">
-                <div className="border-b border-[#1f2738] bg-[#0a0f1c] px-6 py-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span
-                      className={`inline-flex rounded-full px-3 py-1 text-[9px] font-extrabold tracking-wider ring-1 ${selected.badgeTone}`}
-                    >
-                      {selected.badge}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(null)}
-                      aria-label="Close reader"
-                      className="rounded-lg border border-[#2a3148] p-1.5 text-slate-400 transition hover:text-white"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                  <h3 className="mt-3 text-[18px] font-bold leading-tight text-white">
-                    {selected.readerTitle}
-                  </h3>
-                  <p className="mt-1.5 text-[12px] leading-[1.6] text-slate-400">
-                    {selected.subtitle}
-                  </p>
-                </div>
-
-                <div className="max-h-[58vh] space-y-4 overflow-y-auto px-6 py-5">
-                  {selected.content.map((block, i) => (
-                    <ReaderBlock key={i} block={block} />
+                        className={`h-2 w-2 shrink-0 rounded-full ${b.tone.replace("text-", "bg-")}`}
+                      />
+                      <span className="text-slate-300">{b.text}</span>
+                    </li>
                   ))}
+                </ul>
+
+                <div className="mt-7 flex gap-3 border-t border-[#1f2738] pt-6">
+                  <button
+                    type="button"
+                    onClick={() => openReader(doc)}
+                    className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl border bg-[#0c111d] px-4 py-3 text-[12.5px] font-bold transition ${doc.readTone}`}
+                  >
+                    <Eye size={15} /> Read Specs
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadPdf(doc)}
+                    className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${doc.pdfGradient} px-4 py-3 text-[12.5px] font-bold text-white shadow-lg transition hover:brightness-110`}
+                  >
+                    <Download size={15} /> Download PDF
+                  </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f2738] bg-[#0a0f1c] px-6 py-4">
-                  <p className="text-[10px] font-semibold tracking-wide text-slate-500">
-                    {selected.meta}
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => downloadPdf(selected)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r ${selected.pdfGradient} px-3.5 py-2 text-[11.5px] font-bold text-white transition hover:brightness-110`}
-                    >
-                      <Download size={13} /> Download
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(null)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#2a3148] px-3.5 py-2 text-[11.5px] font-bold text-slate-300 transition hover:text-white"
-                    >
-                      Close Reader
-                    </button>
-                  </div>
-                </div>
-              </aside>
-            ) : (
-              <div className="flex min-h-[320px] flex-col items-center justify-center rounded-3xl border border-dashed border-[#242b3a] bg-[#0c111d] p-10 text-center">
-                <Eye size={28} className="text-slate-600" />
-                <p className="mt-3 text-[13px] font-semibold text-slate-400">Select a document</p>
-                <p className="mt-1 max-w-[280px] text-[12px] leading-[1.6] text-slate-500">
-                  Click &ldquo;Read Specs&rdquo; on any card to display its full specification here.
-                </p>
-              </div>
-            )}
-          </div>
+                {isOpen && <SpecPopout doc={doc} onClose={() => setSelectedId(null)} />}
+              </article>
+            );
+          })}
         </div>
       </section>
 
