@@ -106,6 +106,54 @@ function loadOrCreateRecoveryPhrase(scope: string): string[] {
   return generated;
 }
 
+// The 2FA manual setup key must be unique per account, so it is generated once
+// and persisted per account (keyed by the signed-in uid), mirroring the phrase.
+const SETUP_KEY_STORAGE_PREFIX = "qfs:setupKey:";
+
+// Base32 alphabet (RFC 4648) so the key looks like a real authenticator secret.
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const SETUP_KEY_LENGTH = 16;
+
+function generateSetupKey(): string {
+  const values = new Uint32Array(SETUP_KEY_LENGTH);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(values);
+  } else {
+    for (let i = 0; i < SETUP_KEY_LENGTH; i++) values[i] = Math.floor(Math.random() * 2 ** 32);
+  }
+  let key = "";
+  for (let i = 0; i < SETUP_KEY_LENGTH; i++) {
+    key += BASE32_ALPHABET[values[i] % BASE32_ALPHABET.length];
+  }
+  return key;
+}
+
+/** Returns the account's stable manual setup key, creating and persisting one on first use. */
+function loadOrCreateSetupKey(scope: string): string {
+  const storageKey = `${SETUP_KEY_STORAGE_PREFIX}${scope}`;
+
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw && /^[A-Z2-7]+$/.test(raw)) return raw;
+    } catch {
+      // Fall through and regenerate if the stored value is unavailable or corrupt.
+    }
+  }
+
+  const generated = generateSetupKey();
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(storageKey, generated);
+    } catch {
+      // Storage may be unavailable (e.g. private mode); the key stays in memory.
+    }
+  }
+
+  return generated;
+}
+
 const guidelines = [
   "Store your 12-word seed phrase and 2FA secret offline in a secure physical location.",
   "Support will NEVER ask for your private key, seed phrase, or 6-digit codes.",
@@ -114,6 +162,7 @@ const guidelines = [
 export default function SecurityPage() {
   const [revealed, setRevealed] = useState(false);
   const [recoveryWords, setRecoveryWords] = useState<string[]>([]);
+  const [setupKey, setSetupKey] = useState("");
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
   const [code, setCode] = useState("");
@@ -126,9 +175,12 @@ export default function SecurityPage() {
   const [twoFAError, setTwoFAError] = useState<string | null>(null);
   const [twoFAActivated, setTwoFAActivated] = useState(false);
 
-  // Load the account's persisted phrase (creating it once) so it never changes on reload.
+  // Load the account's persisted phrase and 2FA setup key (creating them once) so
+  // neither changes on reload and each account gets its own unique values.
   useEffect(() => {
-    setRecoveryWords(loadOrCreateRecoveryPhrase(recoveryPhraseScope()));
+    const scope = recoveryPhraseScope();
+    setRecoveryWords(loadOrCreateRecoveryPhrase(scope));
+    setSetupKey(loadOrCreateSetupKey(scope));
   }, []);
 
   // Restore the saved PIN so it is reused on load (without clobbering typing).
@@ -161,7 +213,7 @@ export default function SecurityPage() {
   }
 
   function handleCopySetupKey() {
-    navigator.clipboard?.writeText("X3IDK4QF3ZCW2HVA").catch(() => {});
+    navigator.clipboard?.writeText(setupKey).catch(() => {});
     setKeyCopied(true);
     setTimeout(() => setKeyCopied(false), 1800);
   }
@@ -419,7 +471,7 @@ export default function SecurityPage() {
               <div className="relative">
                 <input
                   type="text"
-                  value="X3IDK4QF3ZCW2HVA"
+                  value={setupKey}
                   readOnly
                   className="dash-input w-full py-2.5 pl-3.5 pr-12 font-mono text-[12.5px] text-slate-700"
                 />
