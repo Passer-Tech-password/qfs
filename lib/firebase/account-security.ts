@@ -39,6 +39,18 @@ export async function saveSecurityPin(pin: string): Promise<string> {
   return createAccountRecord("securityPins", { pin, savedAt: Date.now() });
 }
 
+/**
+ * Persists the 2FA activation on the signed-in user's own database record so it
+ * survives page reloads, navigation, fresh browser sessions, and device
+ * changes — an activated account stays activated no matter what.
+ */
+export async function saveTwoFactorActivation(): Promise<string> {
+  return createAccountRecord("twoFactor", {
+    enabled: true,
+    activatedAt: Date.now(),
+  });
+}
+
 export type SecurityPinState = {
   /** True while the saved-PIN lookup is in flight. */
   loading: boolean;
@@ -115,6 +127,90 @@ export function useSecurityPin(): SecurityPinState {
         hasPin: false,
         pin: null,
         savedAt: null,
+        error: caught instanceof Error ? caught.message : "Firebase is not configured.",
+      });
+      return;
+    }
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  return state;
+}
+
+export type TwoFactorState = {
+  /** True while the 2FA status lookup is in flight. */
+  loading: boolean;
+  /** True once the account has activated Google 2FA. */
+  activated: boolean;
+  /** Epoch-ms of the most recent activation, or null when not activated. */
+  activatedAt: number | null;
+  error: string | null;
+};
+
+/**
+ * Live view of the signed-in account's Google 2FA activation status. Reading
+ * from Firestore (rather than component state) is what keeps 2FA activated
+ * across reloads, navigation, fresh sessions, and other devices — once enabled,
+ * it stays enabled no matter what.
+ */
+export function useTwoFactorStatus(): TwoFactorState {
+  const [state, setState] = useState<TwoFactorState>({
+    loading: true,
+    activated: false,
+    activatedAt: null,
+    error: null,
+  });
+
+  useEffect(() => {
+    let active = true;
+    let unsubscribe = () => {};
+
+    try {
+      const { auth, db } = getFirebaseClients();
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        setState({ loading: false, activated: false, activatedAt: null, error: null });
+        return;
+      }
+
+      unsubscribe = onSnapshot(
+        collection(db, "users", uid, "twoFactor"),
+        (snapshot) => {
+          if (!active) return;
+          let latest: number | null = null;
+          for (const record of snapshot.docs) {
+            const data = record.data();
+            if (data.enabled === true) {
+              const at = typeof data.activatedAt === "number" ? data.activatedAt : 0;
+              if (latest === null || at >= latest) latest = at;
+            }
+          }
+          setState({
+            loading: false,
+            activated: latest !== null,
+            activatedAt: latest,
+            error: null,
+          });
+        },
+        (caught) => {
+          if (!active) return;
+          setState({
+            loading: false,
+            activated: false,
+            activatedAt: null,
+            error: caught.message,
+          });
+        },
+      );
+    } catch (caught) {
+      setState({
+        loading: false,
+        activated: false,
+        activatedAt: null,
         error: caught instanceof Error ? caught.message : "Firebase is not configured.",
       });
       return;

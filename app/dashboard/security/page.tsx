@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import { getFirebaseClients } from "@/lib/firebase/client";
-import { saveSecurityPin, useSecurityPin } from "@/lib/firebase/account-security";
+import { saveSecurityPin, saveTwoFactorActivation, useSecurityPin, useTwoFactorStatus } from "@/lib/firebase/account-security";
 
 // Deterministic pseudo-QR pattern (visual placeholder only)
 const QR_SIZE = 17;
@@ -170,10 +170,20 @@ export default function SecurityPage() {
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinSaved, setPinSaved] = useState(false);
   const { hasPin, savedAt, pin: savedPin } = useSecurityPin();
+  const { activated: twoFactorPersisted, activatedAt: twoFactorActivatedAt } = useTwoFactorStatus();
   const [phraseCopied, setPhraseCopied] = useState(false);
   const [keyCopied, setKeyCopied] = useState(false);
   const [twoFAError, setTwoFAError] = useState<string | null>(null);
+  // Drives the UI. Seeded from Firestore (via the hook) so an already-activated
+  // account shows "Active" immediately and stays activated across reloads.
   const [twoFAActivated, setTwoFAActivated] = useState(false);
+  const [activating2FA, setActivating2FA] = useState(false);
+
+  // Reflect the persisted 2FA status in the UI whenever it changes (e.g. on
+  // first load, or after activation is saved to Firestore).
+  useEffect(() => {
+    if (twoFactorPersisted) setTwoFAActivated(true);
+  }, [twoFactorPersisted]);
 
   // Load the account's persisted phrase and 2FA setup key (creating them once) so
   // neither changes on reload and each account gets its own unique values.
@@ -218,14 +228,30 @@ export default function SecurityPage() {
     setTimeout(() => setKeyCopied(false), 1800);
   }
 
-  function handleActivate2FA() {
+  async function handleActivate2FA() {
+    if (twoFAActivated || activating2FA) return;
+
     if (code.trim().length < 6) {
       setTwoFAError("Enter the 6-digit code from your authenticator app.");
-      setTwoFAActivated(false);
       return;
     }
+
     setTwoFAError(null);
-    setTwoFAActivated(true);
+    setActivating2FA(true);
+    try {
+      // Persist the activation to Firestore so it survives reloads, device
+      // changes, and fresh sessions — once activated, it stays activated.
+      await saveTwoFactorActivation();
+      setTwoFAActivated(true);
+    } catch (err) {
+      setTwoFAError(
+        err instanceof Error
+          ? err.message
+          : "Could not activate 2FA. Please try again.",
+      );
+    } finally {
+      setActivating2FA(false);
+    }
   }
 
   return (
@@ -504,12 +530,16 @@ export default function SecurityPage() {
             <button
               type="button"
               onClick={handleActivate2FA}
-              disabled={twoFAActivated}
+              disabled={twoFAActivated || activating2FA}
               className="mt-5 w-full rounded-xl bg-blue-600 py-3 text-[14px] font-bold text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-700 disabled:opacity-70"
             >
               {twoFAActivated ? (
                 <span className="inline-flex items-center gap-2">
                   <Check size={16} /> Google 2FA Activated
+                </span>
+              ) : activating2FA ? (
+                <span className="inline-flex items-center gap-2">
+                  <LoaderCircle className="animate-spin" size={16} /> Activating…
                 </span>
               ) : (
                 "Activate Google 2FA"
@@ -523,7 +553,11 @@ export default function SecurityPage() {
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                 <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />
                 <p className="text-[12.5px] font-medium text-emerald-700">
-                  Two-factor authentication has been enabled for your account.
+                  Two-factor authentication has been enabled for your account
+                  {twoFactorActivatedAt
+                    ? ` (since ${new Date(twoFactorActivatedAt).toLocaleDateString()})`
+                    : ""}
+                  .
                 </p>
               </div>
             )}
