@@ -68,7 +68,7 @@ export default function SecurityPage() {
   const [recoveryWords] = useState<string[]>(() => generateRecoveryPhrase());
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
-  const [code, setCode] = useState("123456");
+  const [code, setCode] = useState("");
   const [saving, setSaving] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinSaved, setPinSaved] = useState(false);
@@ -323,8 +323,14 @@ export default function SecurityPage() {
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-700">
-                2FA Inactive
+              <span
+                className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                  twoFAActivated
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-amber-50 text-amber-700"
+                }`}
+              >
+                {twoFAActivated ? "2FA Active" : "2FA Inactive"}
               </span>
             </div>
 
