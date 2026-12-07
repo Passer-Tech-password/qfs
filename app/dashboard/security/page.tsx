@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+import { getFirebaseClients } from "@/lib/firebase/client";
 import { saveSecurityPin, useSecurityPin } from "@/lib/firebase/account-security";
 
 // Deterministic pseudo-QR pattern (visual placeholder only)
@@ -58,6 +59,53 @@ function generateRecoveryPhrase(count = 12): string[] {
   return pool.slice(0, count);
 }
 
+// The 12-word phrase must stay identical for an account across reloads, so it is
+// persisted per account (keyed by the signed-in uid) and only generated once.
+const RECOVERY_PHRASE_STORAGE_PREFIX = "qfs:recoveryPhrase:";
+
+function recoveryPhraseScope(): string {
+  try {
+    return getFirebaseClients().auth.currentUser?.uid ?? "local";
+  } catch {
+    return "local";
+  }
+}
+
+/** Returns the account's stable 12-word phrase, creating and persisting one on first use. */
+function loadOrCreateRecoveryPhrase(scope: string): string[] {
+  const key = `${RECOVERY_PHRASE_STORAGE_PREFIX}${scope}`;
+
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (
+          Array.isArray(parsed) &&
+          parsed.length > 0 &&
+          parsed.every((word) => typeof word === "string")
+        ) {
+          return parsed as string[];
+        }
+      }
+    } catch {
+      // Fall through and regenerate if the stored value is unavailable or corrupt.
+    }
+  }
+
+  const generated = generateRecoveryPhrase();
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(generated));
+    } catch {
+      // Storage may be unavailable (e.g. private mode); the phrase stays in memory.
+    }
+  }
+
+  return generated;
+}
+
 const guidelines = [
   "Store your 12-word seed phrase and 2FA secret offline in a secure physical location.",
   "Support will NEVER ask for your private key, seed phrase, or 6-digit codes.",
@@ -65,7 +113,7 @@ const guidelines = [
 
 export default function SecurityPage() {
   const [revealed, setRevealed] = useState(false);
-  const [recoveryWords] = useState<string[]>(() => generateRecoveryPhrase());
+  const [recoveryWords, setRecoveryWords] = useState<string[]>([]);
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
   const [code, setCode] = useState("");
@@ -77,6 +125,11 @@ export default function SecurityPage() {
   const [keyCopied, setKeyCopied] = useState(false);
   const [twoFAError, setTwoFAError] = useState<string | null>(null);
   const [twoFAActivated, setTwoFAActivated] = useState(false);
+
+  // Load the account's persisted phrase (creating it once) so it never changes on reload.
+  useEffect(() => {
+    setRecoveryWords(loadOrCreateRecoveryPhrase(recoveryPhraseScope()));
+  }, []);
 
   // Restore the saved PIN so it is reused on load (without clobbering typing).
   useEffect(() => {
