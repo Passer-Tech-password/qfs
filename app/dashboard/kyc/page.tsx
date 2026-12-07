@@ -16,6 +16,7 @@ import {
 
 import { submitKycRequest } from "@/lib/firebase/account-security";
 import { useUserProfile } from "@/lib/hooks/use-user-profile";
+import { resizeImageForUpload } from "@/lib/utils/resize-image";
 
 const idTypes = [
   { id: "passport", label: "Passport", icon: FileText },
@@ -105,13 +106,20 @@ export default function KycPage() {
     setSuccess(false);
 
     try {
-await submitKycRequest({
-  idType: selectedId,
-  idNumber: idNumber.trim(),
-  frontFile,
-  backFile,
-  confirmed,
-});
+      // Resize/re-encode ID photos client-side so the combined request body
+      // stays under the host's upload limit (avoids 413 "Request Entity Too Large").
+      const compressedFront = await resizeImageForUpload(frontFile);
+      const compressedBack = backFile
+        ? await resizeImageForUpload(backFile)
+        : null;
+
+      await submitKycRequest({
+        idType: selectedId,
+        idNumber: idNumber.trim(),
+        frontFile: compressedFront,
+        backFile: compressedBack,
+        confirmed,
+      });
 
       setSuccess(true);
       setIdNumber("");

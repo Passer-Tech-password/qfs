@@ -165,10 +165,24 @@ export async function submitKycRequest(input: KycInput) {
     body: formData,
   });
 
-  const result = await response.json();
+  // The host/proxy can reject an oversize body with a plain-text "Request Entity
+  // Too Large" (413) response instead of JSON. Parse defensively so the user
+  // never sees a raw JSON parse error.
+  const text = await response.text();
+  let result: { error?: string } = {};
+  try {
+    result = text ? JSON.parse(text) : {};
+  } catch {
+    // Non-JSON response — fall through to the status-based message below.
+  }
 
   if (!response.ok) {
-    throw new Error(result.error || "Unable to submit KYC.");
+    if (response.status === 413) {
+      throw new Error(
+        "Your ID photos are too large. Please use smaller images (each under 2MB) and try again.",
+      );
+    }
+    throw new Error(result.error || "Unable to submit KYC. Please try again.");
   }
 
   return result;

@@ -8,6 +8,7 @@ import { signOut, updateProfile } from "firebase/auth";
 import { getFirebaseClients } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useUserProfile } from "@/lib/hooks/use-user-profile";
+import { resizeImageForUpload } from "@/lib/utils/resize-image";
 
 const darkField =
   "w-full rounded-xl border border-slate-700 bg-[#1e2235] px-4 py-3 text-[13.5px] text-slate-100 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 placeholder:text-slate-500";
@@ -69,7 +70,7 @@ async function uploadProfileImage(file: File): Promise<string> {
     throw new Error("Upload failed. Please try a different image.");
   }
 
-  const data = (await response.json()) as { secure_url?: string };
+  const data = (await response.json().catch(() => ({}))) as { secure_url?: string };
   if (!data.secure_url) {
     throw new Error("Upload did not return an image URL. Please try again.");
   }
@@ -226,8 +227,12 @@ export default function ProfilePage() {
     try {
       const token = await user.getIdToken();
 
+      // Resize/re-encode the image client-side so the request body stays under
+      // the host's upload limit (avoids 413 "Request Entity Too Large").
+      const resized = await resizeImageForUpload(file);
+
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", resized);
 
       const response = await fetch("/api/profile/avatar", {
         method: "POST",
@@ -237,7 +242,11 @@ export default function ProfilePage() {
         body: formData,
       });
 
-      const result = await response.json();
+      // Parse defensively — a proxy/host may return plain text on errors.
+      const result = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        photoURL?: string;
+      };
 
       if (!response.ok) {
         throw new Error(result.error || "Image upload failed.");
@@ -247,7 +256,7 @@ export default function ProfilePage() {
         photoURL: result.photoURL,
       });
 
-      setAvatarUrl(result.photoURL);
+      setAvatarUrl(result.photoURL ?? null);
 
     } catch (error) {
       setUploadError(
