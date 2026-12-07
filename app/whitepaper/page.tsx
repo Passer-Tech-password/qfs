@@ -13,7 +13,7 @@ type Block =
 
 type Doc = {
   id: string;
-  category: "architecture" | "iso" | "audit";
+  category: "architecture" | "iso" | "sovereign" | "audit";
   icon: typeof FileText;
   iconBg: string;
   badge: string;
@@ -154,7 +154,7 @@ const docs: Doc[] = [
   },
   {
     id: "nesara-gesara",
-    category: "architecture",
+    category: "sovereign",
     icon: Scale,
     iconBg: "bg-gradient-to-br from-amber-400 to-orange-600",
     badge: "SOVEREIGN PROTOCOL",
