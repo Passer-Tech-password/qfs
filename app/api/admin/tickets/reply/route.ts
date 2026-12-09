@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     // response.
     await ticketRef.set(
       {
-        status: "processing",
+        status: "processed",
         updatedAt: FieldValue.serverTimestamp(),
         lastMessage: message.slice(0, 160),
         lastAuthor: "admin",

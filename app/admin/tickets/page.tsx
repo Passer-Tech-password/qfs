@@ -34,7 +34,7 @@ function PriorityBadge({ priority }: { priority: string }) {
   );
 }
 
-type Filter = "pending" | "processing" | "all";
+type Filter = "pending" | "processed" | "all";
 
 export default function AdminTicketsPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -68,7 +68,7 @@ export default function AdminTicketsPage() {
       tickets.filter((ticket) => {
         if (filter === "all") return true;
         if (filter === "pending") return ticket.status === "pending";
-        return ticket.status === "processing";
+        return ticket.status === "processed";
       }),
     [tickets, filter],
   );
@@ -125,7 +125,7 @@ export default function AdminTicketsPage() {
       setTickets((prev) =>
         prev.map((ticket) =>
           ticket.id === selected.id && ticket.uid === selected.uid
-            ? { ...ticket, status: "processing", lastMessage: message.slice(0, 160), lastAuthor: "admin" }
+            ? { ...ticket, status: "processed", lastMessage: message.slice(0, 160), lastAuthor: "admin" }
             : ticket,
         ),
       );
@@ -162,7 +162,7 @@ export default function AdminTicketsPage() {
 
       {/* Status filter */}
       <div className="flex flex-wrap gap-2">
-        {(["pending", "processing", "all"] as const).map((key) => (
+        {(["pending", "processed", "all"] as const).map((key) => (
           <button
             key={key}
             onClick={() => setFilter(key)}

@@ -1,6 +1,7 @@
 const STATUS_STYLES: Record<string, string> = {
   pending: "bg-amber-100 text-amber-700",
   processing: "bg-sky-100 text-sky-700",
+  processed: "bg-emerald-100 text-emerald-700",
   completed: "bg-emerald-100 text-emerald-700",
   rejected: "bg-rose-100 text-rose-700",
 };
