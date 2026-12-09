@@ -136,6 +136,21 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // SUPPORT TICKET CONVERSATIONS
+    // ==========================================
+
+    // Each ticket keeps an immutable conversation thread in a nested
+    // subcollection. The ticket owner and administrators may read the thread;
+    // messages are appended exclusively by trusted server APIs so neither side
+    // can edit or delete history from the client.
+    match /users/{userId}/tickets/{ticketId}/messages/{messageId} {
+
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create, update, delete: if false;
+    }
+
+    // ==========================================
     // WALLETS
     // ==========================================
 

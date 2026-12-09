@@ -15,6 +15,7 @@ import {
   Settings,
   Wallet,
   ArrowLeftRight,
+  MessageSquareMore,
   ScrollText,
   X,
 } from "lucide-react";
@@ -25,6 +26,7 @@ const NAV = [
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/activities", label: "Activities", icon: Activity },
   { href: "/admin/requests", label: "Money Requests", icon: ArrowLeftRight },
+  { href: "/admin/tickets", label: "Support Tickets", icon: MessageSquareMore },
   { href: "/admin/kyc", label: "KYC Verification", icon: ShieldCheck },
 
   // Account Funding
