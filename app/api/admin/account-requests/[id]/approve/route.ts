@@ -21,15 +21,15 @@ function generatePassword(length = 12): string {
 }
 
 /**
- * Turns a government-issued full name into a login-safe username base by
- * lowercasing it and stripping everything except letters and digits.
+ * Turns a member's first name into a login-safe username base by lowercasing
+ * it and stripping everything except letters and digits.
  */
-function baseUsernameFromName(name: string): string {
-  const slug = name
+function baseUsernameFromFirstName(firstName: string): string {
+  const slug = firstName
     .normalize("NFKD")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "")
-    .slice(0, 24);
+    .slice(0, 27);
 
   return slug || "user";
 }
@@ -44,36 +44,29 @@ function splitFullName(name: string): { firstName: string; lastName: string } {
   return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
 }
 
-function randomSuffix(): string {
-  return randomBytes(3).toString("hex");
-}
-
 /**
- * Generates a username that is not already taken in the `users` collection.
- * Starts from the provided base (derived from the member's government-issued
- * name) and appends a short random suffix on collisions.
+ * Generates a username from the member's first name followed by a numeric
+ * suffix, e.g. "john" -> "john001", "john002", ... The first free number is
+ * used so usernames stay unique.
  */
-async function generateUniqueUsername(
-  base: string,
+async function generateUsernameFromFirstName(
+  firstName: string,
   users: FirebaseFirestore.CollectionReference,
 ): Promise<string> {
-  let candidate = base;
+  const base = baseUsernameFromFirstName(firstName);
 
-  for (let attempt = 0; attempt < 10; attempt++) {
+  for (let n = 1; n <= 9999; n++) {
+    const candidate = `${base}${String(n).padStart(3, "0")}`;
     const snap = await users
-      .where("usernameLowercase", "==", candidate.toLowerCase())
+      .where("usernameLowercase", "==", candidate)
       .limit(1)
       .get();
 
-    if (snap.empty && candidate.length >= 3) {
-      return candidate;
-    }
-
-    candidate = `${base}${randomSuffix()}`.slice(0, 30);
+    if (snap.empty) return candidate;
   }
 
-  // Fallback to a fully random username if collisions keep occurring.
-  return `qfs${randomBytes(5).toString("hex")}`.slice(0, 30);
+  // Fallback if the numeric space is exhausted.
+  return `${base}${randomBytes(4).toString("hex")}`.slice(0, 30);
 }
 
 /**
@@ -121,7 +114,6 @@ export async function POST(
     const governmentName =
       typeof data.governmentName === "string" ? data.governmentName.trim() : "";
     const { firstName, lastName } = splitFullName(governmentName);
-    const usernameBase = baseUsernameFromName(governmentName);
 
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       return NextResponse.json(
@@ -161,7 +153,7 @@ export async function POST(
       username =
         typeof profile.username === "string" && profile.username
           ? profile.username
-          : await generateUniqueUsername(usernameBase, usersCol);
+          : await generateUsernameFromFirstName(firstName, usersCol);
 
       // Apply the freshly generated password so the credentials that the
       // "Send Info" action emails always match the account.
@@ -184,7 +176,7 @@ export async function POST(
       });
 
       uid = created.uid;
-      username = await generateUniqueUsername(usernameBase, usersCol);
+      username = await generateUsernameFromFirstName(firstName, usersCol);
 
       try {
         await access.auth.setCustomUserClaims(uid, { role: "user" });
