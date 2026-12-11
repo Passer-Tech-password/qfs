@@ -142,7 +142,7 @@ export function SiteHeader() {
               aria-hidden="true"
               className="absolute inset-0 -z-10 rounded-[14px] bg-[linear-gradient(105deg,#6939ef_0%,#9639e8_52%,#17bfd1_100%)] md:hidden"
             />
-            <span className="relative">Open Vault</span>
+            <span className="relative">Find Account</span>
           </Link>
           <button
             type="button"

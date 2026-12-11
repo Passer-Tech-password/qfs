@@ -17,6 +17,7 @@ import {
   ArrowLeftRight,
   MessageSquareMore,
   ScrollText,
+  UserPlus,
   X,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
@@ -24,6 +25,7 @@ import { Brand } from "@/components/brand";
 const NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/account-requests", label: "Account Requests", icon: UserPlus },
   { href: "/admin/activities", label: "Activities", icon: Activity },
   { href: "/admin/requests", label: "Money Requests", icon: ArrowLeftRight },
   { href: "/admin/tickets", label: "Support Tickets", icon: MessageSquareMore },

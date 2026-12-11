@@ -221,7 +221,7 @@ export default function AboutPage() {
               href="/register"
               className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-violet-500 px-7 text-[14px] font-bold text-white shadow-lg shadow-violet-500/30 transition hover:brightness-110 sm:w-auto"
             >
-              Create Account Now <ArrowRight size={16} />
+              Find Your QFS Account <ArrowRight size={16} />
             </Link>
             <Link
               href="/login"
@@ -289,7 +289,7 @@ export default function AboutPage() {
                 </li>
                 <li>
                   <Link href="/register" className="text-slate-400 transition hover:text-white">
-                    Register Account
+                    Find Your Account
                   </Link>
                 </li>
               </ul>

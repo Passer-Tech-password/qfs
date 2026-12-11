@@ -1,5 +1,5 @@
-import { AuthCard } from "@/components/auth-form";
+import { FindAccountForm } from "@/components/find-account-form";
 
 export default function RegisterPage() {
-  return <AuthCard mode="register" />;
+  return <FindAccountForm />;
 }

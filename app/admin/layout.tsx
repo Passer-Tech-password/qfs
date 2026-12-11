@@ -9,6 +9,7 @@ import { AdminTopBar } from "@/components/admin/admin-topbar";
 const TITLES: Record<string, string> = {
   "/admin": "Dashboard Overview",
   "/admin/users": "User Management",
+  "/admin/account-requests": "Account Requests",
   "/admin/activities": "Activity Monitor",
   "/admin/requests": "Money Requests",
   "/admin/tickets": "Support Tickets",

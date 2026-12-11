@@ -286,7 +286,7 @@ export default function HomePage() {
               href="/register"
               className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-500 px-7 text-[14px] font-bold text-white shadow-lg shadow-violet-600/30 transition hover:brightness-110 sm:w-auto"
             >
-              Open Quantum Vault <ArrowRight size={16} />
+              Find Your QFS Account <ArrowRight size={16} />
             </Link>
             <Link
               href="#ecosystem"
@@ -805,15 +805,15 @@ export default function HomePage() {
             Ready to Secure Your Digital Assets?
           </h2>
           <p className="mx-auto mt-4 max-w-[640px] text-[14px] leading-relaxed text-violet-100 sm:text-[15px]">
-            Join over 3.85 million enrolled members worldwide. Register in under 60 seconds and
-            experience institutional sovereign custody.
+            Join over 3.85 million enrolled members worldwide. Find your account in a few quick
+            steps and experience institutional sovereign custody.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href="/register"
               className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-8 text-[14px] font-bold text-white shadow-lg shadow-violet-500/30 transition hover:brightness-110 sm:w-auto"
             >
-              Create Account
+              Find Your QFS Account
             </Link>
             <Link
               href="/login"

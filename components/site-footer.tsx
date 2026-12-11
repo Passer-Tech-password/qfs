@@ -55,7 +55,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/register" className="inline-flex items-center gap-1.5 text-slate-400 transition hover:text-white">
-                  <ChevronRight size={13} className="text-slate-600" /> Create Vault Account
+                  <ChevronRight size={13} className="text-slate-600" /> Find Your Account
                 </Link>
               </li>
               <li>
