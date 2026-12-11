@@ -11,6 +11,7 @@ import {
   IdCard,
   FileUp,
   Search,
+  UserRound,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 
@@ -86,6 +87,7 @@ export function FindAccountForm() {
     const formElement = event.currentTarget;
     const formData = new FormData(formElement);
 
+    const governmentName = String(formData.get("governmentName") ?? "").trim();
     const email = String(formData.get("email") ?? "")
       .trim()
       .toLowerCase();
@@ -94,10 +96,10 @@ export function FindAccountForm() {
     const idNumber = String(formData.get("idNumber") ?? "").trim();
     const idDocument = formData.get("idDocument");
 
-    if (!email || !phone || !idType || !idNumber) {
+    if (!governmentName || !email || !phone || !idType || !idNumber) {
       setMessage({
         type: "error",
-        text: "Please fill in your email, phone number, and government ID details.",
+        text: "Please enter your government-issued name, email, phone number, and government ID details.",
       });
       setPending(false);
       return;
@@ -272,6 +274,30 @@ export function FindAccountForm() {
           className="auth-register-form mt-7 space-y-5"
           onSubmit={handleSubmit}
         >
+          <div className="rounded-2xl border border-cyan-400/15 bg-white/[0.03] p-4 sm:p-5">
+            <p className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.08em] text-cyan-200 sm:text-[11px]">
+              Government-Issued Name
+            </p>
+
+            <Field
+              id="governmentName"
+              label="FULL NAME ON YOUR ID"
+              icon={<UserRound size={15} />}
+              hint="Enter your name exactly as it appears on your government ID. This name becomes your account username."
+            >
+              <input
+                autoComplete="name"
+                className={inputClass}
+                id="governmentName"
+                maxLength={120}
+                name="governmentName"
+                placeholder="Enter your name as shown on your ID"
+                required
+                type="text"
+              />
+            </Field>
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
             <Field
               id="email"

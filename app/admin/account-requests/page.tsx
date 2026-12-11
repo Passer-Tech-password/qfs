@@ -307,6 +307,11 @@ export default function AdminAccountRequestsPage() {
                       className="transition hover:bg-slate-50/40"
                     >
                       <td className="px-5 py-3.5 align-top">
+                        {request.governmentName && (
+                          <p className="text-[13px] font-bold text-slate-900">
+                            {request.governmentName}
+                          </p>
+                        )}
                         <p className="text-[13px] font-semibold text-slate-800">
                           {request.email}
                         </p>

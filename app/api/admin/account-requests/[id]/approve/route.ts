@@ -20,12 +20,28 @@ function generatePassword(length = 12): string {
   return out;
 }
 
-function baseUsernameFromEmail(email: string): string {
-  const local = email.split("@")[0] ?? "user";
-  return local
+/**
+ * Turns a government-issued full name into a login-safe username base by
+ * lowercasing it and stripping everything except letters and digits.
+ */
+function baseUsernameFromName(name: string): string {
+  const slug = name
+    .normalize("NFKD")
     .toLowerCase()
-    .replace(/[^a-z0-9_]/g, "")
-    .slice(0, 20) || "user";
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 24);
+
+  return slug || "user";
+}
+
+/** Splits a government-issued full name into first and last name parts. */
+function splitFullName(name: string): { firstName: string; lastName: string } {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+
+  if (parts.length === 0) return { firstName: "", lastName: "" };
+  if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+
+  return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
 }
 
 function randomSuffix(): string {
@@ -34,14 +50,13 @@ function randomSuffix(): string {
 
 /**
  * Generates a username that is not already taken in the `users` collection.
- * Derives a base from the email local part and appends a short random suffix
- * on collisions.
+ * Starts from the provided base (derived from the member's government-issued
+ * name) and appends a short random suffix on collisions.
  */
 async function generateUniqueUsername(
-  email: string,
+  base: string,
   users: FirebaseFirestore.CollectionReference,
 ): Promise<string> {
-  const base = baseUsernameFromEmail(email);
   let candidate = base;
 
   for (let attempt = 0; attempt < 10; attempt++) {
@@ -103,6 +118,10 @@ export async function POST(
     const data = snap.data() ?? {};
     const email = typeof data.email === "string" ? data.email.trim() : "";
     const phone = typeof data.phone === "string" ? data.phone : "";
+    const governmentName =
+      typeof data.governmentName === "string" ? data.governmentName.trim() : "";
+    const { firstName, lastName } = splitFullName(governmentName);
+    const usernameBase = baseUsernameFromName(governmentName);
 
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       return NextResponse.json(
@@ -142,11 +161,20 @@ export async function POST(
       username =
         typeof profile.username === "string" && profile.username
           ? profile.username
-          : await generateUniqueUsername(email, usersCol);
+          : await generateUniqueUsername(usernameBase, usersCol);
 
       // Apply the freshly generated password so the credentials that the
       // "Send Info" action emails always match the account.
       await access.auth.updateUser(uid, { password });
+
+      // Record the government-issued name on the existing profile so it
+      // surfaces on the member's dashboard.
+      if (governmentName) {
+        await usersCol.doc(uid).set(
+          { firstName, lastName, governmentName },
+          { merge: true },
+        );
+      }
     } else {
       const created = await access.auth.createUser({
         email,
@@ -156,7 +184,7 @@ export async function POST(
       });
 
       uid = created.uid;
-      username = await generateUniqueUsername(email, usersCol);
+      username = await generateUniqueUsername(usernameBase, usersCol);
 
       try {
         await access.auth.setCustomUserClaims(uid, { role: "user" });
@@ -164,11 +192,12 @@ export async function POST(
         // Non-fatal: claims are a convenience, not a requirement.
       }
 
-      // Create the member's profile document. This mirrors the shape written
-      // by the original self-service registration flow.
+      // Create the member's profile document. The username is derived from
+      // the member's government-issued name and shown on their dashboard.
       await usersCol.doc(uid).set({
-        firstName: "",
-        lastName: "",
+        firstName,
+        lastName,
+        governmentName,
         username,
         usernameLowercase: username.toLowerCase(),
         phoneNumber: phone,

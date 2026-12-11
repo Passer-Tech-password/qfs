@@ -29,14 +29,18 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
 
+    const governmentName = trimString(formData.get("governmentName"), 120);
     const email = trimString(formData.get("email"), 160).toLowerCase();
     const phone = trimString(formData.get("phone"), 32);
     const idType = trimString(formData.get("idType"), 32);
     const idNumber = trimString(formData.get("idNumber"), 60);
 
-    if (!email || !phone || !idType || !idNumber) {
+    if (!governmentName || !email || !phone || !idType || !idNumber) {
       return NextResponse.json(
-        { error: "Email, phone number, and government ID details are required." },
+        {
+          error:
+            "Government-issued name, email, phone number, and government ID details are required.",
+        },
         { status: 400 },
       );
     }
@@ -119,6 +123,7 @@ export async function POST(request: NextRequest) {
     uploadedPublicId = uploaded.public_id;
 
     const ref = await db.collection("accountRequests").add({
+      governmentName,
       email,
       phone,
       idType,

@@ -5,6 +5,7 @@ import { getFirebaseClients } from "@/lib/firebase/client";
 /** A single "Find Your QFS Account" request as returned by the admin API. */
 export type AccountRequest = {
   id: string;
+  governmentName: string | null;
   email: string;
   phone: string;
   idType: string;

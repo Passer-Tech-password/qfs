@@ -8,6 +8,7 @@ import { ConnectWalletModal } from "@/components/dashboard/connect-wallet-modal"
 import { useDepositAddresses } from "@/lib/firebase/deposit-addresses";
 import { useMarketData } from "@/lib/hooks/use-market-data";
 import { useWalletBalances } from "@/lib/hooks/use-wallet-balances";
+import { useUserProfile } from "@/lib/hooks/use-user-profile";
 
 type MarketStatus = "loading" | "live" | "delayed" | "unavailable";
 
@@ -186,6 +187,11 @@ export function VaultHero() {
   const { addresses, loading: addressesLoading } = useDepositAddresses();
   const { totalUsd, hasUnpricedHolding, loading: walletLoading } =
     useWalletBalances();
+  const { profile } = useUserProfile();
+  const displayName =
+    [profile?.firstName, profile?.lastName].filter(Boolean).join(" ").trim() ||
+    profile?.username?.trim() ||
+    "";
   const portfolioTotal =
     walletLoading || hasUnpricedHolding ? "—" : formatPortfolioUsd(totalUsd);
   const paymentAddress = useMemo(
@@ -237,7 +243,17 @@ export function VaultHero() {
             <Sparkles size={12} /> QUANTUM ASSET VAULT
           </span>
 
-          <p className="mt-4 text-[13px] text-indigo-100">Total Portfolio Value</p>
+          {displayName && (
+            <p className="mt-4 text-[15px] font-bold text-white">
+              Welcome back, {displayName}
+            </p>
+          )}
+
+          <p
+            className={`${displayName ? "mt-1.5" : "mt-4"} text-[13px] text-indigo-100`}
+          >
+            Total Portfolio Value
+          </p>
           <p className="mt-1 text-[32px] font-black leading-none tracking-tight sm:text-[38px] lg:text-[44px]">{portfolioTotal}</p>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-indigo-100">
             <span className="font-semibold text-emerald-300">↗ 3.48%</span>
