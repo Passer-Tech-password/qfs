@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 
 const faqs = [
   {
-    q: "How does QFS Assets Vault protect accounts against unauthorized access?",
+    q: "How does QFS TIER-4B protect accounts against unauthorized access?",
     a: "Our platform enforces zero-trust architecture combining FIDO2 biometric WebAuthn passkeys, 4-digit security PIN verification, 256-bit encryption, and multi-signature cold vault storage.",
   },
   {
@@ -19,7 +19,7 @@ const faqs = [
 ];
 
 export function FaqSection() {
-  const [open, setOpen] = useState<number | null>(0);
+  const [open, setOpen] = useState<number | null>(null);
 
   return (
     <section className="border-t border-white/5 px-4 py-20 sm:px-6">
