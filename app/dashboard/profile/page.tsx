@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Camera, ArrowLeft, LogOut, Check, Shield, CheckCircle2, AlertCircle, Calendar, KeyRound, Loader2 } from "lucide-react";
+import { Camera, ArrowLeft, LogOut, Check, Shield, CheckCircle2, AlertCircle, Calendar, KeyRound, Loader2, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -113,6 +113,11 @@ export default function ProfilePage() {
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSaved, setPasswordSaved] = useState(false);
+
+  // Per-field visibility toggles for the password inputs.
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   useEffect(() => {
     if (auth.status === "signed-in") {
@@ -1494,40 +1499,73 @@ export default function ProfilePage() {
             <label className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-slate-600">
               Current Password
             </label>
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Enter current password"
-              className={darkField}
-            />
+            <div className="relative">
+              <input
+                type={showCurrentPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                className={`${darkField} pr-11`}
+              />
+              <button
+                type="button"
+                aria-label={showCurrentPassword ? "Hide password" : "Show password"}
+                aria-pressed={showCurrentPassword}
+                onClick={() => setShowCurrentPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-200"
+              >
+                {showCurrentPassword ? <Eye size={17} /> : <EyeOff size={17} />}
+              </button>
+            </div>
           </div>
           <div>
             <label className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-slate-600">
               New Password
             </label>
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="At least 8 characters"
-              className={darkField}
-            />
+            <div className="relative">
+              <input
+                type={showNewPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                className={`${darkField} pr-11`}
+              />
+              <button
+                type="button"
+                aria-label={showNewPassword ? "Hide password" : "Show password"}
+                aria-pressed={showNewPassword}
+                onClick={() => setShowNewPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-200"
+              >
+                {showNewPassword ? <Eye size={17} /> : <EyeOff size={17} />}
+              </button>
+            </div>
           </div>
           <div>
             <label className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-slate-600">
               Confirm New Password
             </label>
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Re-enter new password"
-              className={darkField}
-            />
+            <div className="relative">
+              <input
+                type={showConfirmPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                className={`${darkField} pr-11`}
+              />
+              <button
+                type="button"
+                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                aria-pressed={showConfirmPassword}
+                onClick={() => setShowConfirmPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-200"
+              >
+                {showConfirmPassword ? <Eye size={17} /> : <EyeOff size={17} />}
+              </button>
+            </div>
           </div>
         </div>
 
