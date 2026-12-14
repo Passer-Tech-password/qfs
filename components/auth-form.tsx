@@ -552,9 +552,9 @@ export function AuthForm() {
           className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-white/10 hover:text-white active:scale-95 active:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         >
           {showPassword ? (
-            <Eye size={17} />
+            <EyeOff aria-hidden="true" size={17} />
           ) : (
-            <EyeOff size={17} />
+            <Eye aria-hidden="true" size={17} />
           )}
         </button>
       </Field>
