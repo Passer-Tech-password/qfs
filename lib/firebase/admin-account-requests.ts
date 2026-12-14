@@ -135,10 +135,13 @@ export async function approveAccountRequest(
   };
 }
 
-/** Rejects an account request with an optional review note. */
+/**
+ * Rejects an account request with a mandatory review note. The note is stored
+ * on the request and emailed to the applicant as the reason for the rejection.
+ */
 export async function rejectAccountRequest(
   request: AccountRequest,
-  reviewNote = "",
+  reviewNote: string,
 ): Promise<void> {
   const response = await fetch(
     `/api/admin/account-requests/${request.id}/reject`,

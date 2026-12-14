@@ -190,7 +190,7 @@ export default function AdminUsersPage() {
         title: action === "delete" ? "Delete this account?" : "Close this account?",
         text:
           action === "delete"
-            ? "This permanently removes the user profile and their sign-in record. This action cannot be undone."
+            ? "This permanently deletes the account and all of the member's data — profile, wallet and balances, transaction history, tickets, KYC records, and notifications. This action cannot be undone."
             : "The account will be closed and the user will no longer be able to sign in.",
         confirmLabel: action === "delete" ? "Delete account" : "Close account",
       });

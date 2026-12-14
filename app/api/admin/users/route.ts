@@ -24,6 +24,39 @@ function isUserAction(value: unknown): value is UserAction {
   );
 }
 
+/**
+ * Deletes every document in a top-level collection that references a user
+ * through a single ownership field (e.g. `userId` or `creatorId`). Documents
+ * are removed in batches so large ledgers stay within the per-commit write
+ * limit.
+ */
+async function deleteOwnedDocuments(
+  db: FirebaseFirestore.Firestore,
+  collectionName: string,
+  field: string,
+  value: string,
+): Promise<number> {
+  const snapshot = await db
+    .collection(collectionName)
+    .where(field, "==", value)
+    .get();
+
+  if (snapshot.empty) return 0;
+
+  const refs = snapshot.docs.map((doc) => doc.ref);
+  const BATCH_SIZE = 400;
+  let deleted = 0;
+
+  for (let i = 0; i < refs.length; i += BATCH_SIZE) {
+    const batch = db.batch();
+    refs.slice(i, i + BATCH_SIZE).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+    deleted += Math.min(BATCH_SIZE, refs.length - i);
+  }
+
+  return deleted;
+}
+
 export async function POST(request: Request) {
   // This endpoint is restricted to authenticated administrators.
   const access = await requireAdmin(request);
@@ -108,8 +141,8 @@ export async function POST(request: Request) {
     const now = Date.now();
 
     if (action === "delete") {
-      // Permanently remove the account. The profile document and the
-      // authentication record are both deleted.
+      // Remove the authentication record first so the account can no longer
+      // sign in, even if a later step of the purge fails.
       try {
         await auth.deleteUser(uid);
       } catch (error) {
@@ -123,7 +156,22 @@ export async function POST(request: Request) {
         }
       }
 
-      await userRef.delete();
+      // Recursively delete the profile document together with every per-user
+      // subcollection (deposits, transfers, swaps, fixed deposits, payouts,
+      // disputes, escrows, tickets and their messages, KYC, and so on).
+      await db.recursiveDelete(userRef);
+
+      // The wallet document holds the member's balances and any reserved
+      // funds, so it must not outlive the account.
+      await db.collection("wallets").doc(uid).delete();
+
+      // Top-level records that reference the member by their user id.
+      await deleteOwnedDocuments(db, "walletTransactions", "userId", uid);
+      await deleteOwnedDocuments(db, "userNotifications", "userId", uid);
+      await deleteOwnedDocuments(db, "vouchers", "creatorId", uid);
+      // The account request that produced this member contains their
+      // government-issued name, email, phone, and ID details.
+      await deleteOwnedDocuments(db, "accountRequests", "createdUid", uid);
 
       await db.collection("adminAuditLogs").add({
         action: "admin_user_delete",

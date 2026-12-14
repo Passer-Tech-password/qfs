@@ -29,6 +29,8 @@ export async function GET(request: Request) {
 
       return {
         id: doc.id,
+        governmentName:
+          typeof data.governmentName === "string" ? data.governmentName : null,
         email: typeof data.email === "string" ? data.email : "",
         phone: typeof data.phone === "string" ? data.phone : "",
         idType: typeof data.idType === "string" ? data.idType : "",

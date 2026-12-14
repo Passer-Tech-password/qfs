@@ -1,10 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Camera, ArrowLeft, LogOut, Check, Shield, CheckCircle2, AlertCircle, Calendar, Loader2 } from "lucide-react";
+import { Camera, ArrowLeft, LogOut, Check, Shield, CheckCircle2, AlertCircle, Calendar, KeyRound, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signOut, updateProfile } from "firebase/auth";
+import {
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  signOut,
+  updatePassword,
+  updateProfile,
+} from "firebase/auth";
 import { getFirebaseClients } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useUserProfile } from "@/lib/hooks/use-user-profile";
@@ -85,6 +91,7 @@ export default function ProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const hydratedUidRef = useRef<string | null>(null);
   const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
   const [dob, setDob] = useState("");
   const [country, setCountry] = useState("");
@@ -94,9 +101,18 @@ export default function ProfilePage() {
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+
+  // Password change state.
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSaved, setPasswordSaved] = useState(false);
 
   useEffect(() => {
     if (auth.status === "signed-in") {
@@ -118,6 +134,7 @@ export default function ProfilePage() {
     if (hydratedUidRef.current && hydratedUidRef.current !== uid) {
       hydratedUidRef.current = null;
       setFullName("");
+      setUsername("");
       setPhone("");
       setDob("");
       setCountry("");
@@ -133,6 +150,7 @@ export default function ProfilePage() {
     setFullName(
       [profile.firstName, profile.lastName].filter(Boolean).join(" ").trim(),
     );
+    setUsername(profile.username ?? "");
     setPhone(profile.phoneNumber ?? "");
     setDob(profile.dateOfBirth ?? "");
     setCountry(profile.country ?? "");
@@ -270,14 +288,150 @@ export default function ProfilePage() {
   }
 
 
-  function handleSaveChanges() {
-    if (!fullName.trim()) {
-      setSaved(false);
+  async function handleSaveChanges() {
+    setSaveError(null);
+    setSaved(false);
+
+    const trimmedName = fullName.trim();
+    const trimmedUsername = username.trim();
+
+    if (!trimmedName) {
       setSaveError("Please enter your full legal name before saving.");
       return;
     }
-    setSaveError(null);
-    setSaved(true);
+
+    if (!/^[A-Za-z0-9_]{3,30}$/.test(trimmedUsername)) {
+      setSaveError(
+        "Your username must be 3–30 characters using letters, numbers, or underscores.",
+      );
+      return;
+    }
+
+    const { auth: firebaseAuth } = getFirebaseClients();
+    const user = firebaseAuth.currentUser;
+
+    if (!user) {
+      setSaveError("Please sign in again to save your changes.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const token = await user.getIdToken();
+
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          fullName: trimmedName,
+          username: trimmedUsername,
+          phoneNumber: phone.trim(),
+          dateOfBirth: dob,
+          city: city.trim(),
+          street: street.trim(),
+        }),
+      });
+
+      const result = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || "We couldn't save your profile. Please try again.",
+        );
+      }
+
+      setSaved(true);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "We couldn't save your profile. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleChangePassword() {
+    setPasswordError(null);
+    setPasswordSaved(false);
+
+    if (auth.status !== "signed-in") {
+      setPasswordError("Please sign in again to change your password.");
+      return;
+    }
+
+    if (!currentPassword) {
+      setPasswordError("Enter your current password.");
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setPasswordError("Your new password must be at least 8 characters.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError("The new passwords do not match.");
+      return;
+    }
+
+    const user = auth.user;
+    const email = user.email;
+
+    if (!email) {
+      setPasswordError(
+        "This account does not use a password. Please contact support.",
+      );
+      return;
+    }
+
+    setPasswordSaving(true);
+
+    try {
+      // Re-authenticate first so a stale session can still rotate the password.
+      const credential = EmailAuthProvider.credential(email, currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
+
+      setPasswordSaved(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? String((error as { code?: unknown }).code)
+          : "";
+
+      const messages: Record<string, string> = {
+        "auth/wrong-password": "Your current password is incorrect.",
+        "auth/invalid-credential": "Your current password is incorrect.",
+        "auth/weak-password":
+          "Choose a stronger password with at least 8 characters.",
+        "auth/requires-recent-login":
+          "For your security, please sign out and sign in again before changing your password.",
+        "auth/too-many-requests":
+          "Too many attempts. Please wait a little while and try again.",
+        "auth/network-request-failed":
+          "We couldn't reach the server. Check your connection and try again.",
+      };
+
+      setPasswordError(
+        messages[code] ??
+          (error instanceof Error
+            ? error.message
+            : "We couldn't change your password. Please try again."),
+      );
+    } finally {
+      setPasswordSaving(false);
+    }
   }
 
   return (
@@ -382,10 +536,15 @@ export default function ProfilePage() {
             </label>
             <input
               type="text"
-              value={accountUsername}
-              readOnly
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              placeholder="Choose a username"
               className={darkField}
             />
+            <p className="mt-1 text-[11px] text-slate-400">
+              3–30 letters, numbers, or underscores. You can sign in with it.
+            </p>
           </div>
           <div>
             <label className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-slate-600">
@@ -397,6 +556,9 @@ export default function ProfilePage() {
               readOnly
               className={darkField}
             />
+            <p className="mt-1 text-[11px] text-slate-400">
+              Contact support to change your email address.
+            </p>
           </div>
           <div>
             <label className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-slate-600">
@@ -438,8 +600,9 @@ export default function ProfilePage() {
             </label>
             <select
               value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              className={`${darkField} appearance-none pr-10`}
+              disabled
+              aria-readonly="true"
+              className={`${darkField} cursor-not-allowed opacity-60 appearance-none pr-10`}
             >
               <option value="" className="text-slate-900">
                 Select Country
@@ -1189,6 +1352,9 @@ export default function ProfilePage() {
                 Zimbabwe
               </option>
             </select>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Contact support to change your country.
+            </p>
           </div>
           <div>
             <label className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-slate-600">
@@ -1296,10 +1462,114 @@ export default function ProfilePage() {
           <button
             type="button"
             onClick={handleSaveChanges}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 text-[13.5px] font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-105"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 text-[13.5px] font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-105 disabled:cursor-wait disabled:opacity-70"
           >
-            <Check size={16} />
-            Save Changes
+            {saving ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Check size={16} />
+            )}
+            {saving ? "Saving…" : "Save Changes"}
+          </button>
+        </div>
+      </div>
+
+      {/* Password */}
+      <div className="dash-card mt-5 p-6">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
+            <KeyRound size={18} />
+          </span>
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900">Password</h3>
+            <p className="text-[12px] text-slate-500">
+              Change the password you use to sign in to your account.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-slate-600">
+              Current Password
+            </label>
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Enter current password"
+              className={darkField}
+            />
+          </div>
+          <div>
+            <label className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-slate-600">
+              New Password
+            </label>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="At least 8 characters"
+              className={darkField}
+            />
+          </div>
+          <div>
+            <label className="mb-2 block text-[11px] font-bold uppercase tracking-wide text-slate-600">
+              Confirm New Password
+            </label>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
+              className={darkField}
+            />
+          </div>
+        </div>
+
+        {passwordError && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+            <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-500" />
+            <p className="text-[12.5px] font-medium text-rose-700">
+              {passwordError}
+            </p>
+          </div>
+        )}
+
+        {passwordSaved && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+            <CheckCircle2
+              size={16}
+              className="mt-0.5 shrink-0 text-emerald-600"
+            />
+            <p className="text-[12.5px] font-medium text-emerald-700">
+              Your password has been updated successfully.
+            </p>
+          </div>
+        )}
+
+        <div className="mt-5 flex justify-end">
+          <button
+            type="button"
+            onClick={handleChangePassword}
+            disabled={
+              passwordSaving ||
+              !currentPassword ||
+              !newPassword ||
+              !confirmPassword
+            }
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 text-[13.5px] font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {passwordSaving ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <KeyRound size={16} />
+            )}
+            {passwordSaving ? "Updating…" : "Update Password"}
           </button>
         </div>
       </div>

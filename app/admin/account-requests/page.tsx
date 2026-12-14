@@ -69,6 +69,12 @@ export default function AdminAccountRequestsPage() {
   const [viewerLoading, setViewerLoading] = useState(false);
   const [viewerError, setViewerError] = useState<string | null>(null);
 
+  // Rejection dialog state.
+  const [rejecting, setRejecting] = useState<AccountRequest | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectError, setRejectError] = useState<string | null>(null);
+  const [rejectBusy, setRejectBusy] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -100,6 +106,17 @@ export default function AdminAccountRequestsPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [viewing]);
 
+  useEffect(() => {
+    if (!rejecting) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !rejectBusy) closeReject();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [rejecting, rejectBusy]);
+
   function showToast(message: string) {
     setToast(message);
     setTimeout(() => setToast(null), 3200);
@@ -126,22 +143,52 @@ export default function AdminAccountRequestsPage() {
     }
   }
 
-  async function reject(request: AccountRequest) {
-    setActingId(request.id);
+  function openReject(request: AccountRequest) {
+    setRejecting(request);
+    setRejectReason("");
+    setRejectError(null);
+  }
+
+  function closeReject() {
+    if (rejectBusy) return;
+    setRejecting(null);
+    setRejectReason("");
+    setRejectError(null);
+  }
+
+  async function confirmReject() {
+    if (!rejecting) return;
+
+    const reason = rejectReason.trim();
+
+    if (!reason) {
+      setRejectError("Enter the reason for rejecting this account request.");
+      return;
+    }
+
+    setRejectBusy(true);
+    setRejectError(null);
+
     try {
-      await rejectAccountRequest(request);
+      await rejectAccountRequest(rejecting, reason);
       setRequests((prev) =>
-        prev.map((r) => (r.id === request.id ? { ...r, status: "rejected" } : r)),
+        prev.map((r) =>
+          r.id === rejecting.id
+            ? { ...r, status: "rejected", reviewNote: reason }
+            : r,
+        ),
       );
-      showToast(`${request.email} — request rejected.`);
+      showToast(`${rejecting.email} — request rejected and the applicant notified.`);
+      setRejecting(null);
+      setRejectReason("");
     } catch (caught) {
-      showToast(
+      setRejectError(
         caught instanceof Error
           ? caught.message
           : "Failed to reject the request. Please try again.",
       );
     } finally {
-      setActingId(null);
+      setRejectBusy(false);
     }
   }
 
@@ -329,6 +376,11 @@ export default function AdminAccountRequestsPage() {
                             {formatRecordDate(request.infoSentAt)}
                           </p>
                         )}
+                        {request.status === "rejected" && request.reviewNote && (
+                          <p className="mt-1 rounded-md bg-rose-50 px-1.5 py-0.5 text-[10.5px] text-rose-600">
+                            Reason: {request.reviewNote}
+                          </p>
+                        )}
                       </td>
                       <td className="px-5 py-3.5 align-top">
                         <p className="text-[12.5px] font-semibold text-slate-700">
@@ -386,7 +438,7 @@ export default function AdminAccountRequestsPage() {
                                 Create Account
                               </button>
                               <button
-                                onClick={() => reject(request)}
+                                onClick={() => openReject(request)}
                                 disabled={busy || !isPending}
                                 className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
                               >
@@ -487,6 +539,101 @@ export default function AdminAccountRequestsPage() {
                   <Search size={16} /> No document is attached to this request.
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rejection reason dialog */}
+      {rejecting && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          onClick={closeReject}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Reject account request for ${rejecting.email}`}
+            className="w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#eef0f6] px-5 py-4">
+              <div>
+                <h3 className="text-[15px] font-bold text-slate-900">
+                  Reject account request
+                </h3>
+                <p className="text-[11.5px] text-slate-500">
+                  {rejecting.governmentName
+                    ? `${rejecting.governmentName} · `
+                    : ""}
+                  {rejecting.email}
+                </p>
+              </div>
+              <button
+                onClick={closeReject}
+                aria-label="Close"
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="px-5 py-4">
+              <label
+                htmlFor="reject-reason"
+                className="text-[12px] font-bold text-slate-700"
+              >
+                Reason for rejection
+              </label>
+              <p className="mt-0.5 text-[11.5px] text-slate-500">
+                This reason is emailed to the applicant, so explain clearly why
+                the request was rejected or could not be found.
+              </p>
+              <textarea
+                id="reject-reason"
+                value={rejectReason}
+                onChange={(event) => setRejectReason(event.target.value)}
+                rows={4}
+                maxLength={500}
+                autoFocus
+                placeholder="e.g. We could not verify the government-issued ID provided, so your account could not be created."
+                className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-[13px] text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100"
+              />
+              <p className="mt-1 text-right text-[11px] text-slate-400">
+                {rejectReason.length}/500
+              </p>
+
+              {rejectError && (
+                <div className="mt-1 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2">
+                  <AlertCircle
+                    size={14}
+                    className="mt-0.5 shrink-0 text-rose-500"
+                  />
+                  <p className="text-[12px] text-rose-700">{rejectError}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#eef0f6] px-5 py-3.5">
+              <button
+                onClick={closeReject}
+                disabled={rejectBusy}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-[12px] font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmReject}
+                disabled={rejectBusy || !rejectReason.trim()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {rejectBusy ? (
+                  <LoaderCircle size={13} className="animate-spin" />
+                ) : (
+                  <X size={13} />
+                )}
+                Reject &amp; email applicant
+              </button>
             </div>
           </div>
         </div>
