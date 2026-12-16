@@ -90,14 +90,6 @@ function AssetLogo({ symbol }: { symbol: string }) {
   }
 }
 
-// Indicative USD reference prices used for the on-screen estimate only.
-const usdPrices: Record<string, number> = {
-  USDT: 1,
-  BTC: 97000,
-  XLM: 0.2489,
-  XRP: 1.5,
-};
-
 const quickActions = [
   { label: "Home", icon: Home, bg: "bg-purple-100", color: "text-purple-600", href: "/dashboard" },
   { label: "Deposit", icon: Banknote, bg: "bg-amber-100", color: "text-amber-600", href: "/dashboard/deposit/new" },
@@ -130,6 +122,7 @@ export default function SwapPage() {
       symbol: meta.symbol,
       balance: walletAsset?.amount ?? "0",
       balanceUnits: walletAsset?.units ?? 0,
+      price: walletAsset?.priceUsd ?? 0,
     };
   });
 
@@ -139,8 +132,8 @@ export default function SwapPage() {
   const payDecimals = WALLET_CURRENCIES[payAsset.symbol].decimals;
   const payBalanceHuman = payAsset.balanceUnits / 10 ** payDecimals;
 
-  const payPrice = usdPrices[payAsset.symbol] ?? 0;
-  const receivePrice = usdPrices[receiveAsset.symbol] ?? 0;
+  const payPrice = payAsset.price;
+  const receivePrice = receiveAsset.price;
   const rate = receivePrice > 0 ? payPrice / receivePrice : 0;
   const payValue = parseFloat(payAmount) || 0;
   const receiveValue = payValue * rate;
