@@ -14,7 +14,8 @@ export type WalletRequestFlow =
   | "escrows"
   | "disputes"
   | "deposits"
-  | "fixedDeposits";
+  | "fixedDeposits"
+  | "activations";
 
 /** Signals a client input problem, mapped to HTTP 400 by route handlers. */
 export class RequestInputError extends Error {

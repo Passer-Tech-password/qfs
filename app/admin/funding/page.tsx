@@ -13,6 +13,10 @@ import {
   Loader2,
   MinusCircle,
   History,
+  Zap,
+  Save,
+  Check,
+  X,
 } from "lucide-react";
 import { getFirebaseClients } from "@/lib/firebase/client";
 
@@ -57,6 +61,14 @@ type DebitHistoryRow = {
   reasonDetail: string;
   reassignedTo: string | null;
   status: string;
+  createdAt: string | null;
+};
+
+type ActivationRequest = {
+  id: string;
+  xrpAmount: string;
+  status: string;
+  address: string;
   createdAt: string | null;
 };
 
@@ -116,6 +128,21 @@ export default function AdminFundingPage() {
   const [repairing, setRepairing] = useState(false);
   const [repairMessage, setRepairMessage] = useState("");
   const [repairError, setRepairError] = useState("");
+
+  // ==========================================
+  // ACTIVATION STATE
+  // ==========================================
+
+  const [activationAmount, setActivationAmount] = useState("");
+  const [activationStatus, setActivationStatus] = useState("inactive");
+  const [activationRequests, setActivationRequests] = useState<
+    ActivationRequest[]
+  >([]);
+  const [loadingActivation, setLoadingActivation] = useState(false);
+  const [savingActivation, setSavingActivation] = useState(false);
+  const [actingRequestId, setActingRequestId] = useState<string | null>(null);
+  const [activationError, setActivationError] = useState("");
+  const [activationSuccess, setActivationSuccess] = useState("");
 
   // Deep-link support: /admin/funding?uid=<uid> preselects an account so the
   // Debit Account action can be launched from the user management drawer.
@@ -252,6 +279,133 @@ export default function AdminFundingPage() {
   }
 
   // ==========================================
+  // ACTIVATION: LOAD / SAVE / SETTLE
+  // ==========================================
+
+  async function loadActivation(uid: string) {
+    setLoadingActivation(true);
+
+    try {
+      const token = await getToken();
+
+      const response = await fetch(
+        `/api/admin/funding/activation?uid=${encodeURIComponent(uid)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to load activation settings.");
+      }
+
+      setActivationAmount(data.xrpRedeemAmount ?? "");
+      setActivationStatus(data.activationStatus ?? "inactive");
+      setActivationRequests(data.requests ?? []);
+    } catch (e) {
+      setActivationError(
+        e instanceof Error ? e.message : "Unable to load activation settings."
+      );
+      setActivationAmount("");
+      setActivationStatus("inactive");
+      setActivationRequests([]);
+    } finally {
+      setLoadingActivation(false);
+    }
+  }
+
+  async function saveActivation() {
+    if (!selected || savingActivation) return;
+
+    setSavingActivation(true);
+    setActivationError("");
+    setActivationSuccess("");
+
+    try {
+      const token = await getToken();
+
+      const response = await fetch("/api/admin/funding/activation", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          uid: selected.uid,
+          amount: activationAmount.trim(),
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to save activation settings.");
+      }
+
+      setActivationAmount(data.xrpRedeemAmount ?? activationAmount.trim());
+      setActivationSuccess(data.message || "Activation requirement saved.");
+    } catch (e) {
+      setActivationError(
+        e instanceof Error ? e.message : "Unable to save activation settings."
+      );
+    } finally {
+      setSavingActivation(false);
+    }
+  }
+
+  async function settleActivation(
+    request: ActivationRequest,
+    status: "completed" | "rejected"
+  ) {
+    if (!selected || actingRequestId) return;
+
+    setActingRequestId(request.id);
+    setActivationError("");
+    setActivationSuccess("");
+
+    try {
+      const token = await getToken();
+
+      const response = await fetch("/api/admin/funding/activation/settle", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          uid: selected.uid,
+          id: request.id,
+          status,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to settle the activation request.");
+      }
+
+      setActivationSuccess(
+        data.message ||
+          (status === "completed"
+            ? "Account activated."
+            : "Activation request rejected.")
+      );
+
+      await loadActivation(selected.uid);
+    } catch (e) {
+      setActivationError(
+        e instanceof Error ? e.message : "Unable to settle the activation request."
+      );
+    } finally {
+      setActingRequestId(null);
+    }
+  }
+
+  // ==========================================
   // REPAIR DEPOSIT HISTORY
   // ==========================================
 
@@ -300,9 +454,12 @@ export default function AdminFundingPage() {
     setSuccess("");
     setDebitError("");
     setDebitSuccess("");
+    setActivationError("");
+    setActivationSuccess("");
     setLoadingWallet(true);
 
     loadDebitHistory(user.uid);
+    loadActivation(user.uid);
 
     try {
       const token = await getToken();
@@ -505,6 +662,14 @@ export default function AdminFundingPage() {
       balances[debitCurrency] / 10 ** DECIMALS[debitCurrency];
 
   const debitReasonNeedsDetail = debitReason === "other";
+
+  const parsedActivationAmount = Number(activationAmount);
+
+  const validActivationAmount =
+    activationAmount.trim() !== "" &&
+    Number.isFinite(parsedActivationAmount) &&
+    parsedActivationAmount > 0 &&
+    (activationAmount.split(".")[1]?.length ?? 0) <= DECIMALS.XRP;
 
   // ==========================================
   // PAGE UI
@@ -722,6 +887,164 @@ export default function AdminFundingPage() {
               <RefreshCw size={13} />
               Refresh balances
             </button>
+          </section>
+
+          {/* Activation */}
+          <section className="dash-card space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-amber-50 text-amber-600">
+                  <Zap size={18} />
+                </span>
+
+                <div>
+                  <h3 className="font-bold text-slate-900">Activation</h3>
+                  <p className="text-xs text-slate-500">
+                    Set the XRP amount this user redeems to activate their
+                    funded balance.
+                  </p>
+                </div>
+              </div>
+
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  activationStatus === "activated"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-amber-50 text-amber-700"
+                }`}
+              >
+                {activationStatus === "activated" ? "Activated" : "Not activated"}
+              </span>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">
+                XRP required to redeem
+              </label>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={activationAmount}
+                  onChange={(e) => setActivationAmount(e.target.value)}
+                  placeholder="Enter XRP amount"
+                  className="dash-input h-11 w-full px-3 text-sm sm:flex-1"
+                />
+
+                <button
+                  onClick={saveActivation}
+                  disabled={!validActivationAmount || savingActivation}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {savingActivation ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Save size={16} />
+                  )}
+                  Save
+                </button>
+              </div>
+
+              <p className="mt-1 text-xs text-slate-400">
+                Maximum decimal places: {DECIMALS.XRP}. Leave blank to keep the
+                current requirement.
+              </p>
+            </div>
+
+            {activationError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+              >
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                {activationError}
+              </div>
+            )}
+
+            {activationSuccess && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"
+              >
+                <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+                {activationSuccess}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <h4 className="text-sm font-bold text-slate-800">
+                Redemption requests
+              </h4>
+
+              {loadingActivation ? (
+                <div className="flex items-center gap-2 text-sm text-slate-500">
+                  <Loader2 size={15} className="animate-spin" />
+                  Loading requests…
+                </div>
+              ) : activationRequests.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-sm text-slate-500">
+                  No activation redemption requests for this account.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                  {activationRequests.map((request) => (
+                    <div
+                      key={request.id}
+                      className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-800">
+                          {request.xrpAmount} XRP
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          {request.createdAt
+                            ? new Date(request.createdAt).toLocaleString()
+                            : "—"}
+                          {request.address ? ` · ${request.address}` : ""}
+                        </p>
+                      </div>
+
+                      {request.status === "pending" ? (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => settleActivation(request, "completed")}
+                            disabled={actingRequestId === request.id}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-600 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {actingRequestId === request.id ? (
+                              <Loader2 size={13} className="animate-spin" />
+                            ) : (
+                              <Check size={13} />
+                            )}
+                            Approve
+                          </button>
+
+                          <button
+                            onClick={() => settleActivation(request, "rejected")}
+                            disabled={actingRequestId === request.id}
+                            className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <X size={13} />
+                            Reject
+                          </button>
+                        </div>
+                      ) : (
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${
+                            request.status === "completed"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-rose-50 text-rose-600"
+                          }`}
+                        >
+                          {request.status}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Add Funds */}

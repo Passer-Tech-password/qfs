@@ -17,6 +17,8 @@ export type UserProfile = {
   street?: string;
   status?: string;
   kycStatus?: string;
+  activationStatus?: string;
+  xrpRedeemAmount?: string;
   photoURL?: string;
   preferences?: unknown;
   createdAt?: { seconds?: number } | null;
