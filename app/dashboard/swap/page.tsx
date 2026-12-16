@@ -23,20 +23,16 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { postWalletAction } from "@/lib/firebase/wallet-api";
+import { useWalletBalances } from "@/lib/hooks/use-wallet-balances";
+import { WALLET_CURRENCIES } from "@/lib/server/wallet-currency";
 
-const payAssets = [
-  { symbol: "USDT", label: "Tether USD", balance: "0.00" },
-  { symbol: "BTC", label: "Bitcoin", balance: "0.000000" },
-  { symbol: "XLM", label: "Stellar Lumens", balance: "0.0000" },
-  { symbol: "XRP", label: "Ripple XRP", balance: "0.00" },
-];
-
-const receiveAssets = [
-  { symbol: "USDT", label: "Tether USD", balance: "0.00" },
-  { symbol: "BTC", label: "Bitcoin", balance: "0.000000" },
-  { symbol: "XLM", label: "Stellar Lumens", balance: "0.0000" },
-  { symbol: "XRP", label: "Ripple XRP", balance: "0.00" },
-];
+// Supported swap assets. Live balances are merged in from the wallet feed.
+const swapAssets = [
+  { symbol: "USDT", label: "Tether USD" },
+  { symbol: "BTC", label: "Bitcoin" },
+  { symbol: "XLM", label: "Stellar Lumens" },
+  { symbol: "XRP", label: "Ripple XRP" },
+] as const;
 
 function AssetLogo({ symbol }: { symbol: string }) {
   const logoClass =
@@ -102,13 +98,6 @@ const usdPrices: Record<string, number> = {
   XRP: 1.5,
 };
 
-const assetBalances: Record<string, number> = {
-  USDT: 0,
-  BTC: 0,
-  XLM: 0,
-  XRP: 0,
-};
-
 const quickActions = [
   { label: "Home", icon: Home, bg: "bg-purple-100", color: "text-purple-600", href: "/dashboard" },
   { label: "Deposit", icon: Banknote, bg: "bg-amber-100", color: "text-amber-600", href: "/dashboard/deposit/new" },
@@ -133,8 +122,22 @@ export default function SwapPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const payAsset = payAssets[payIndex];
-  const receiveAsset = receiveAssets[receiveIndex];
+  const { assets: walletAssets } = useWalletBalances();
+
+  const assetOptions = swapAssets.map((meta) => {
+    const walletAsset = walletAssets.find((a) => a.currency === meta.symbol);
+    return {
+      symbol: meta.symbol,
+      balance: walletAsset?.amount ?? "0",
+      balanceUnits: walletAsset?.units ?? 0,
+    };
+  });
+
+  const payAsset = assetOptions[payIndex];
+  const receiveAsset = assetOptions[receiveIndex];
+
+  const payDecimals = WALLET_CURRENCIES[payAsset.symbol].decimals;
+  const payBalanceHuman = payAsset.balanceUnits / 10 ** payDecimals;
 
   const payPrice = usdPrices[payAsset.symbol] ?? 0;
   const receivePrice = usdPrices[receiveAsset.symbol] ?? 0;
@@ -153,9 +156,8 @@ export default function SwapPage() {
 
   function applyQuick(q: string) {
     setQuickSelected(q);
-    const balance = assetBalances[payAsset.symbol] ?? 0;
     const factor = q === "MAX" ? 1 : Number.parseInt(q, 10) / 100;
-    setPayAmount((balance * factor).toFixed(6));
+    setPayAmount((payBalanceHuman * factor).toFixed(payDecimals));
   }
 
   async function handleSubmit() {
@@ -164,6 +166,14 @@ export default function SwapPage() {
     if (payValue <= 0) {
       setSuccess(null);
       setError("Enter an amount greater than zero to swap.");
+      return;
+    }
+
+    if (payValue - payBalanceHuman > 1e-9) {
+      setSuccess(null);
+      setError(
+        `Insufficient ${payAsset.symbol} balance. Available: ${payAsset.balance} ${payAsset.symbol}.`,
+      );
       return;
     }
 
@@ -234,7 +244,7 @@ export default function SwapPage() {
                 onChange={(e) => setPayIndex(Number(e.target.value))}
                 className="appearance-none rounded-xl bg-white/10 py-2 pl-9 pr-8 text-[14px] font-bold text-white outline-none"
               >
-                {payAssets.map((a, i) => (
+                {assetOptions.map((a, i) => (
                   <option key={a.symbol} value={i} className="text-slate-900">
                     {a.symbol}
                   </option>
@@ -304,7 +314,7 @@ export default function SwapPage() {
                 onChange={(e) => setReceiveIndex(Number(e.target.value))}
                 className="appearance-none rounded-xl bg-white/10 py-2 pl-9 pr-8 text-[14px] font-bold text-white outline-none"
               >
-                {receiveAssets.map((a, i) => (
+                {assetOptions.map((a, i) => (
                   <option key={a.symbol} value={i} className="text-slate-900">
                     {a.symbol}
                   </option>
