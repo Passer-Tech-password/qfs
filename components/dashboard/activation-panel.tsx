@@ -115,7 +115,7 @@ export function ActivationPanel() {
             <p className="text-[12.5px] text-slate-500">
               {activated
                 ? "Your account is activated."
-                : "Activate your account to unlock your funded balance."}
+                : "Activate your account to redeem your Birth Certificate bonds/payouts"}
             </p>
           </div>
         </div>
