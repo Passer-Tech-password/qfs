@@ -387,13 +387,16 @@ export async function POST(request: Request) {
         userId: uid,
         type: "wallet_debit",
         title: "Account adjustment",
-        message: `${formattedAmount} ${currency} was debited from your wallet (${reasonLabel}).`,
+        message: reasonDetail
+          ? `${formattedAmount} ${currency} was debited from your wallet (${reasonLabel}). Admin note: ${reasonDetail}`
+          : `${formattedAmount} ${currency} was debited from your wallet (${reasonLabel}).`,
         read: false,
         metadata: {
           transactionId: transactionRef.id,
           currency,
           amount: formattedAmount,
           reason,
+          reasonDetail,
         },
         createdAt: FieldValue.serverTimestamp(),
       });
@@ -445,12 +448,15 @@ export async function POST(request: Request) {
           userId: reassignTarget.uid,
           type: "wallet_funding",
           title: "Wallet funded",
-          message: `${formattedAmount} ${currency} was credited to your wallet (funding correction).`,
+          message: reasonDetail
+            ? `${formattedAmount} ${currency} was credited to your wallet (funding correction). Admin note: ${reasonDetail}`
+            : `${formattedAmount} ${currency} was credited to your wallet (funding correction).`,
           read: false,
           metadata: {
             currency,
             amount: formattedAmount,
             correctedFrom: uid,
+            reasonDetail,
           },
           createdAt: FieldValue.serverTimestamp(),
         });

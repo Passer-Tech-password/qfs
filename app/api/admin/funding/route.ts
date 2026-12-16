@@ -283,12 +283,15 @@ export async function POST(request: Request) {
         userId: uid,
         type: "wallet_funding",
         title: "Wallet funded",
-        message: `${formattedAmount} ${currency} has been credited to your wallet.`,
+        message: note
+          ? `${formattedAmount} ${currency} has been credited to your wallet. Admin note: ${note}`
+          : `${formattedAmount} ${currency} has been credited to your wallet.`,
         read: false,
         metadata: {
           transactionId: transactionRef.id,
           currency,
           amount: formattedAmount,
+          note,
         },
         createdAt: FieldValue.serverTimestamp(),
       });
