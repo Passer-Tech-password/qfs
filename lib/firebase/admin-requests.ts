@@ -23,6 +23,17 @@ export const MONEY_FLOWS = [
 
 export type MoneyFlowKey = (typeof MONEY_FLOWS)[number]["key"];
 
+/**
+ * Flows the admin console shows for visibility only. These are never settled
+ * (approved/rejected) from here — Request Money and Invoices are resolved
+ * between the parties, and Vouchers are settled by redemption.
+ */
+export const VIEW_ONLY_FLOWS = new Set<MoneyFlowKey>([
+  "requests",
+  "vouchers",
+  "invoices",
+]);
+
 export type MoneyRequest = {
   id: string;
   uid: string;

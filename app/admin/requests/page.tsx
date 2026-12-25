@@ -6,11 +6,13 @@ import {
   RefreshCw,
   Check,
   X,
+  Eye,
   LoaderCircle,
   AlertCircle,
 } from "lucide-react";
 import {
   MONEY_FLOWS,
+  VIEW_ONLY_FLOWS,
   loadMoneyRequests,
   settleMoneyRequest,
   type MoneyFlowKey,
@@ -24,7 +26,7 @@ function detailEntries(fields: Record<string, unknown>) {
   return Object.entries(fields)
     .filter(([key]) => !HIDDEN_FIELDS.has(key))
     .filter(([, value]) => value !== null && value !== undefined && value !== "")
-    .slice(0, 5);
+    .slice(0, 8);
 }
 
 function renderValue(value: unknown): string {
@@ -229,28 +231,35 @@ export default function AdminRequestsPage() {
                       <RecordStatusBadge status={request.status} />
                     </td>
                     <td className="px-5 py-3.5 align-top">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => settle(request, "completed")}
-                          disabled={actingId === request.id || request.status === "completed"}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-600 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {actingId === request.id ? (
-                            <LoaderCircle size={12} className="animate-spin" />
-                          ) : (
-                            <Check size={12} />
-                          )}
-                          Approve
-                        </button>
-                        <button
-                          onClick={() => settle(request, "rejected")}
-                          disabled={actingId === request.id || request.status === "rejected"}
-                          className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <X size={12} />
-                          Reject
-                        </button>
-                      </div>
+                      {VIEW_ONLY_FLOWS.has(request.flow) ? (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-500">
+                          <Eye size={12} />
+                          View only
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => settle(request, "completed")}
+                            disabled={actingId === request.id || request.status === "completed"}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-600 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {actingId === request.id ? (
+                              <LoaderCircle size={12} className="animate-spin" />
+                            ) : (
+                              <Check size={12} />
+                            )}
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => settle(request, "rejected")}
+                            disabled={actingId === request.id || request.status === "rejected"}
+                            className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <X size={12} />
+                            Reject
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))
