@@ -189,14 +189,12 @@ const MILLIONS_COUNTRIES = new Set([
 
 function randomAmount(country: string): string {
   // Demo-only example amount; never presented as a real withdrawal.
-  if (MILLIONS_COUNTRIES.has(country)) {
-    // Selective five-to-fifty-million range.
-    const value = randInt(5, 50) * 1_000_000;
-    return `$${value.toLocaleString("en-US")} USD`;
-  }
+  // Rounded to the nearest hundred so figures read like real payouts.
+  const raw = MILLIONS_COUNTRIES.has(country)
+    ? randInt(5_000_000, 50_102_900)
+    : randInt(1_000_000, 9_900_000);
 
-  // Huge money, but never reaching a million.
-  const value = randInt(100000, 999999);
+  const value = Math.round(raw / 100) * 100;
   return `$${value.toLocaleString("en-US")} USD`;
 }
 
