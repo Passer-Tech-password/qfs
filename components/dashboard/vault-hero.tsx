@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Wallet, Plus, ArrowUpRight, QrCode, Sparkles } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { ConnectWalletModal } from "@/components/dashboard/connect-wallet-modal";
+import { PortfolioPerformanceIndicator } from "@/components/dashboard/portfolio-performance";
 import { useDepositAddresses } from "@/lib/firebase/deposit-addresses";
 import { useMarketData } from "@/lib/hooks/use-market-data";
 import { useWalletBalances } from "@/lib/hooks/use-wallet-balances";
@@ -256,7 +257,7 @@ export function VaultHero() {
           </p>
           <p className="mt-1 text-[32px] font-black leading-none tracking-tight sm:text-[38px] lg:text-[44px]">{portfolioTotal}</p>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-indigo-100">
-            <span className="font-semibold text-emerald-300">↗ 3.48%</span>
+            <PortfolioPerformanceIndicator />
             <span aria-hidden="true" className="text-indigo-200/60">·</span>
             <span>Available Assets: <span className="font-semibold">{portfolioTotal}</span></span>
             <span aria-hidden="true" className="text-indigo-200/60">·</span>
