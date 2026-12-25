@@ -1,16 +1,75 @@
 "use client";
 
 import Link from "next/link";
-import { Bitcoin, DollarSign, Sparkles, Zap, ArrowUpRight } from "lucide-react";
+import { type ComponentType } from "react";
+import { Bitcoin, ArrowUpRight } from "lucide-react";
 import {
   useWalletBalances,
   type WalletAsset,
 } from "@/lib/hooks/use-wallet-balances";
 import type { WalletCurrency } from "@/lib/server/wallet-currency";
 
+/**
+ * Authentic cryptocurrency marks. Each uses the official brand glyph and
+ * inherits `currentColor` so it sits on the existing colored rounded-square
+ * containers, matching the Bitcoin icon's established treatment.
+ */
+type CryptoLogoProps = { size?: number; className?: string };
+
+function TetherLogo({ size = 20, className }: CryptoLogoProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        fillRule="evenodd"
+        d="M17.922 17.383v-.002c-.11.008-.677.042-1.942.042-1.01 0-1.721-.03-1.971-.042v.003c-3.888-.171-6.79-.848-6.79-1.658 0-.809 2.902-1.486 6.79-1.66v2.644c.254.018.982.061 1.988.061 1.207 0 1.812-.05 1.925-.06v-2.643c3.88.173 6.775.85 6.775 1.658 0 .81-2.895 1.485-6.775 1.657m0-3.59v-2.366h5.414V7.819H8.595v3.608h5.414v2.365c-4.4.202-7.709 1.074-7.709 2.118 0 1.044 3.309 1.915 7.709 2.118v7.582h3.913v-7.584c4.393-.202 7.694-1.073 7.694-2.116 0-1.043-3.301-1.914-7.694-2.117"
+      />
+    </svg>
+  );
+}
+
+function StellarLogo({ size = 20, className }: CryptoLogoProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M23.13 9.292l-2.4 1.224-11.598 5.907A6.909 6.909 0 0119.35 9.498l1.374-.7.205-.105a8.439 8.439 0 00-13.371 7.472 1.535 1.535 0 01-.834 1.484l-.725.37v1.724l2.134-1.088.691-.353.681-.347 12.226-6.23 1.374-.699 2.84-1.447V7.856L23.13 9.292zm2.816 2.012L10.201 19.32l-1.374.7L6 21.463v1.723l2.808-1.43 2.401-1.224 11.61-5.916a6.909 6.909 0 01-10.229 6.93l-.085.045-1.49.76a8.439 8.439 0 0013.372-7.475 1.536 1.536 0 01.833-1.483l.726-.37v-1.718z" />
+    </svg>
+  );
+}
+
+function XrpLogo({ size = 20, className }: CryptoLogoProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M23.07 8h2.89l-6.015 5.957a5.621 5.621 0 01-7.89 0L6.035 8H8.93l4.57 4.523a3.556 3.556 0 004.996 0L23.07 8zM8.895 24.563H6l6.055-5.993a5.621 5.621 0 017.89 0L26 24.562h-2.895L18.5 20a3.556 3.556 0 00-4.996 0l-4.61 4.563z" />
+    </svg>
+  );
+}
+
 type Presentation = {
   currency: WalletCurrency;
-  icon: typeof DollarSign;
+  icon: ComponentType<CryptoLogoProps>;
   name: string;
   unit: string;
   card: string;
@@ -22,7 +81,7 @@ type Presentation = {
 const ASSETS: Presentation[] = [
   {
     currency: "USDT",
-    icon: DollarSign,
+    icon: TetherLogo,
     name: "Tether USD",
     unit: "",
     card: "bg-emerald-50 border-emerald-100",
@@ -41,7 +100,7 @@ const ASSETS: Presentation[] = [
   },
   {
     currency: "XLM",
-    icon: Sparkles,
+    icon: StellarLogo,
     name: "Stellar Lumens",
     unit: "XLM",
     card: "bg-violet-50 border-violet-100",
@@ -50,7 +109,7 @@ const ASSETS: Presentation[] = [
   },
   {
     currency: "XRP",
-    icon: Zap,
+    icon: XrpLogo,
     name: "Ripple XRP",
     unit: "XRP",
     card: "bg-sky-50 border-sky-100",
