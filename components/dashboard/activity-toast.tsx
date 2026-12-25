@@ -177,9 +177,26 @@ function buildPool(): Activity[] {
   return pool;
 }
 
-function randomAmount(): string {
+// Large markets show multi-million payouts; every other country shows a
+// big figure that still stays below one million.
+const MILLIONS_COUNTRIES = new Set([
+  "USA",
+  "Canada",
+  "Australia",
+  "New Zealand",
+  "Mexico",
+]);
+
+function randomAmount(country: string): string {
   // Demo-only example amount; never presented as a real withdrawal.
-  const value = randInt(50, 30000) * 10;
+  if (MILLIONS_COUNTRIES.has(country)) {
+    // Selective five-to-fifty-million range.
+    const value = randInt(5, 50) * 1_000_000;
+    return `$${value.toLocaleString("en-US")} USD`;
+  }
+
+  // Huge money, but never reaching a million.
+  const value = randInt(100000, 999999);
   return `$${value.toLocaleString("en-US")} USD`;
 }
 
@@ -192,7 +209,7 @@ export function ActivityToast() {
   const pool = useMemo(buildPool, []);
   const [activity, setActivity] = useState<Activity>(() => ({
     ...pool[0],
-    amount: randomAmount(),
+    amount: randomAmount(pool[0].country),
   }));
   const [visible, setVisible] = useState(true);
 
@@ -209,7 +226,10 @@ export function ActivityToast() {
         // Advance through the country groups in their configured order.
         showTimer = setTimeout(() => {
           currentIndex = (currentIndex + 1) % pool.length;
-          setActivity({ ...pool[currentIndex], amount: randomAmount() });
+          setActivity({
+            ...pool[currentIndex],
+            amount: randomAmount(pool[currentIndex].country),
+          });
           cycle();
         }, GAP_MS);
       }, DISPLAY_MS);
