@@ -1,8 +1,10 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { requireAdmin } from "@/lib/server/admin-api";
 import {
+  WALLET_CURRENCIES,
   emptyWalletBalances,
   isWalletCurrency,
+  type WalletCurrency,
 } from "@/lib/server/wallet-currency";
 import { applyDelta, normalizeBalances } from "@/lib/server/wallet-ledger";
 
@@ -30,6 +32,23 @@ const SETTLE_STATUSES = new Set(["completed", "rejected", "processing"]);
 
 function readString(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/**
+ * Converts a human-readable amount (for example `12.5`) into the integer
+ * "units" the wallet stores, using the currency's decimal precision. Returns
+ * null for non-positive or unrepresentable values so callers fail closed.
+ */
+function amountToUnits(amount: unknown, currency: WalletCurrency): number | null {
+  const value = typeof amount === "number" ? amount : Number.parseFloat(String(amount ?? ""));
+
+  if (!Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+
+  const units = Math.round(value * 10 ** WALLET_CURRENCIES[currency].decimals);
+
+  return Number.isSafeInteger(units) && units > 0 ? units : null;
 }
 
 export async function POST(request: Request) {
@@ -173,6 +192,72 @@ export async function POST(request: Request) {
         });
       }
 
+      // Swaps carry two legs (pay/receive) and reserve no funds up front, so an
+      // approval exchanges the balances here: the pay amount leaves the wallet
+      // and the receive amount is credited in the same transaction.
+      if (flow === "swaps" && status === "completed") {
+        const payCurrency = record.paySymbol;
+        const receiveCurrency = record.receiveSymbol;
+
+        if (
+          !isWalletCurrency(payCurrency) ||
+          !isWalletCurrency(receiveCurrency) ||
+          payCurrency === receiveCurrency
+        ) {
+          throw new Error("INVALID_SWAP");
+        }
+
+        const payUnits = amountToUnits(record.payAmount, payCurrency);
+        const receiveUnits = amountToUnits(record.receiveAmount, receiveCurrency);
+
+        if (payUnits === null || receiveUnits === null) {
+          throw new Error("INVALID_SWAP");
+        }
+
+        const walletData = walletSnapshot.data() ?? {};
+        const balances = normalizeBalances(walletData.balances);
+
+        if (!balances) {
+          throw new Error("INVALID_WALLET_BALANCE");
+        }
+
+        const debited = applyDelta(balances[payCurrency], -payUnits);
+
+        if (debited === null) {
+          throw new Error("INSUFFICIENT_FUNDS");
+        }
+
+        const credited = applyDelta(balances[receiveCurrency], receiveUnits);
+
+        if (credited === null) {
+          throw new Error("BALANCE_LIMIT_EXCEEDED");
+        }
+
+        transaction.set(
+          walletRef,
+          {
+            userId: uid,
+            balances: {
+              ...balances,
+              [payCurrency]: debited,
+              [receiveCurrency]: credited,
+            },
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        );
+
+        transaction.create(notificationRef, {
+          userId: uid,
+          type: "swap_completed",
+          title: "Swap completed",
+          message: `Your swap of ${String(record.payAmount)} ${payCurrency} for ${String(record.receiveAmount)} ${receiveCurrency} was approved. Your balance has been updated.`,
+          read: false,
+          metadata: { flow, payCurrency, payUnits, receiveCurrency, receiveUnits, status },
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      }
+
       transaction.set(
         recordRef,
         {
@@ -213,6 +298,20 @@ export async function POST(request: Request) {
     if (code === "HOLD_MISMATCH") {
       return Response.json(
         { error: "The reserved funds for this request are inconsistent. Settlement was cancelled." },
+        { status: 409 },
+      );
+    }
+
+    if (code === "INVALID_SWAP") {
+      return Response.json(
+        { error: "This swap request is missing valid pay/receive details and could not be settled." },
+        { status: 409 },
+      );
+    }
+
+    if (code === "INSUFFICIENT_FUNDS") {
+      return Response.json(
+        { error: "The user's balance is insufficient to complete this swap." },
         { status: 409 },
       );
     }
