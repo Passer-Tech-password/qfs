@@ -143,27 +143,37 @@ export async function GET(request: Request) {
     return Response.json({ available: false, reason: "no_holdings", observedAt: Date.now() });
   }
 
-  const needsMarket = heldCurrencies.some((currency) => PEGGED_USD[currency] === undefined);
-  const series = needsMarket
-    ? await getPriceSeries()
-    : ({} as Partial<Record<WalletCurrency, PricePoint[]>>);
-
-  // Only assets with a complete price history (or a USD peg) are evaluated, and
-  // they are evaluated at both ends of each period so the comparison stays
-  // apples-to-apples. Assets without history are excluded rather than guessed.
-  const evaluated = heldCurrencies.filter(
-    (currency) =>
-      PEGGED_USD[currency] !== undefined ||
-      (series[currency] && series[currency]!.length >= 2),
+  // Performance is measured on the price-moving (non-stablecoin) holdings only.
+  // USD-pegged assets such as USDT never change in value, so including them
+  // would drag the figure towards 0.00% without contributing any real movement.
+  const volatileHeld = heldCurrencies.filter(
+    (currency) => PEGGED_USD[currency] === undefined,
   );
-  const partial = evaluated.length < heldCurrencies.length;
+
+  if (volatileHeld.length === 0) {
+    return Response.json({
+      available: false,
+      reason: "no_volatile_assets",
+      observedAt: Date.now(),
+    });
+  }
+
+  const series = await getPriceSeries();
+
+  // Only volatile assets with a complete price history are evaluated, and they
+  // are evaluated at both ends of each period so the comparison stays
+  // apples-to-apples. Assets without history are excluded rather than guessed.
+  const evaluated = volatileHeld.filter(
+    (currency) => series[currency] && series[currency]!.length >= 2,
+  );
+  const partial = evaluated.length < volatileHeld.length;
 
   if (evaluated.length === 0) {
     return Response.json({ available: false, reason: "market_unavailable", observedAt: Date.now() });
   }
 
   const priceFor = (currency: WalletCurrency, timestamp: number): number =>
-    PEGGED_USD[currency] ?? priceAt(series[currency]!, timestamp);
+    priceAt(series[currency]!, timestamp);
 
   const valueAt = (timestamp: number): number =>
     evaluated.reduce(

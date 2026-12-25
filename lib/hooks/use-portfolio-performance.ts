@@ -26,7 +26,7 @@ export type PortfolioPerformanceReady = {
 
 export type PortfolioPerformanceUnavailable = {
   available: false;
-  reason: "no_holdings" | "market_unavailable";
+  reason: "no_holdings" | "market_unavailable" | "no_volatile_assets";
   observedAt: number;
 };
 

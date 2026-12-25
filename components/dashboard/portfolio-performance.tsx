@@ -238,7 +238,7 @@ function PortfolioPerformanceModal({
                 Portfolio Performance
               </h3>
               <p className="text-[11px] text-slate-400">
-                Based on your live holdings &amp; market prices
+                Based on your non-stablecoin holdings &amp; market prices
               </p>
             </div>
           </div>
@@ -282,12 +282,16 @@ function PortfolioPerformanceModal({
               <p className="text-[14px] font-semibold text-white">
                 {data.reason === "no_holdings"
                   ? "No holdings yet"
-                  : "Performance unavailable"}
+                  : data.reason === "no_volatile_assets"
+                    ? "Stablecoin-only portfolio"
+                    : "Performance unavailable"}
               </p>
               <p className="mt-2 text-[12.5px] text-slate-400">
                 {data.reason === "no_holdings"
                   ? "Fund your wallet to start tracking real portfolio performance."
-                  : "Live market history is temporarily unavailable. Please try again shortly."}
+                  : data.reason === "no_volatile_assets"
+                    ? "Your wallet holds only USD-pegged stablecoins, which don't move with the market. Add BTC, XRP, or XLM to track performance."
+                    : "Live market history is temporarily unavailable. Please try again shortly."}
               </p>
             </div>
           )}
@@ -392,7 +396,8 @@ function PortfolioPerformanceModal({
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
-                . Deposits and withdrawals are not counted as profit or loss.
+                . Stablecoins are excluded and deposits or withdrawals are not
+                counted as profit or loss.
               </p>
             </>
           )}
