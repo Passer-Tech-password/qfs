@@ -16,6 +16,9 @@ export const MONEY_FLOWS = [
   { key: "payouts", label: "Payouts" },
   { key: "disputes", label: "Disputes" },
   { key: "escrows", label: "Escrows" },
+  { key: "requests", label: "Request Money" },
+  { key: "invoices", label: "Invoices" },
+  { key: "vouchers", label: "Vouchers" },
 ] as const;
 
 export type MoneyFlowKey = (typeof MONEY_FLOWS)[number]["key"];

@@ -18,10 +18,13 @@ const SETTLEABLE_FLOWS = new Set([
   "payouts",
   "disputes",
   "escrows",
+  "requests",
+  "invoices",
+  "vouchers",
 ]);
 
 /** Flows that reserve funds in the wallet `holds` map while pending. */
-const WALLET_HOLD_FLOWS = new Set(["payouts", "transfers"]);
+const WALLET_HOLD_FLOWS = new Set(["payouts", "transfers", "vouchers"]);
 
 const SETTLE_STATUSES = new Set(["completed", "rejected", "processing"]);
 
