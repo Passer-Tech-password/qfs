@@ -1,12 +1,13 @@
+import { FieldValue } from "firebase-admin/firestore";
 import { requireUser } from "@/lib/server/user-api";
 import {
   formatWalletAmount,
   isWalletCurrency,
   parseWalletAmount,
 } from "@/lib/server/wallet-currency";
+import { resolveRecipient } from "@/lib/server/wallet-ledger";
 import {
   RequestInputError,
-  createPendingRecord,
   readObjectBody,
   readText,
 } from "@/lib/server/wallet-requests";
@@ -48,8 +49,22 @@ export async function POST(request: Request) {
     }
 
     const amount = formatWalletAmount(amountUnits, currency);
+    const { uid, email: requesterEmail, db } = access;
 
-    const id = await createPendingRecord(access.db, access.uid, "requests", {
+    // Resolve the payer to a QFS account so they are notified on their
+    // notification page. Non-member emails are still recorded as requests.
+    const recipient = await resolveRecipient(db, payer);
+    const recipientUid =
+      recipient && recipient.uid !== uid ? recipient.uid : null;
+
+    const requestRef = db
+      .collection("users")
+      .doc(uid)
+      .collection("requests")
+      .doc();
+    const batch = db.batch();
+
+    batch.set(requestRef, {
       direction: "request",
       type: "fund_request",
       counterparty: payer,
@@ -57,11 +72,27 @@ export async function POST(request: Request) {
       symbol: currency,
       amount,
       note,
+      status: "pending",
+      createdAt: FieldValue.serverTimestamp(),
     });
+
+    if (recipientUid) {
+      batch.create(db.collection("userNotifications").doc(), {
+        userId: recipientUid,
+        type: "payment_request_received",
+        title: "Payment request received",
+        message: `${requesterEmail || "A user"} requested ${amount} ${currency} from you.`,
+        read: false,
+        metadata: { currency, amount, from: uid },
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
 
     return Response.json({
       success: true,
-      id,
+      id: requestRef.id,
       message: `Payment request for ${amount} ${currency} was sent to ${payer}.`,
     });
   } catch (error) {

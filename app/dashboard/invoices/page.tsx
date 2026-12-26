@@ -1,13 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Plus, FileText } from "lucide-react";
+import { Plus, FileText, LoaderCircle } from "lucide-react";
 import { useUserCollection } from "@/lib/hooks/use-user-collection";
 import { RecordStatusBadge, formatRecordDate } from "@/components/dashboard/record-status";
 import { RecordTable, RecordTableMessage } from "@/components/dashboard/record-table";
+import { postWalletAction } from "@/lib/firebase/wallet-api";
 
 type InvoiceRecord = {
   id: string;
+  direction?: string;
+  incoming?: boolean;
+  creatorId?: string;
+  creatorEmail?: string;
+  sourceId?: string;
   clientName?: string;
   clientEmail?: string;
   currency?: string;
@@ -20,6 +27,27 @@ type InvoiceRecord = {
 
 export default function InvoiceListPage() {
   const { records, loading, error } = useUserCollection<InvoiceRecord>("invoices");
+  const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function handleRespond(id: string, action: "approve" | "reject") {
+    if (respondingId) return;
+
+    setActionError(null);
+    setRespondingId(id);
+
+    try {
+      await postWalletAction("/api/wallet/invoice/respond", { id, action });
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not save your response. Please try again.",
+      );
+    } finally {
+      setRespondingId(null);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-[1180px]">
@@ -37,6 +65,12 @@ export default function InvoiceListPage() {
           <Plus size={15} /> Create Invoice
         </Link>
       </div>
+
+      {actionError && (
+        <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[12.5px] font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       <div className="dash-card mt-5 p-6">
         {loading ? (
@@ -64,10 +98,26 @@ export default function InvoiceListPage() {
             rows={records}
             columns={[
               {
+                header: "Type",
+                render: (row) => (
+                  <span
+                    className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                      row.incoming === true
+                        ? "bg-indigo-100 text-indigo-700"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {row.incoming === true ? "Received" : "Sent"}
+                  </span>
+                ),
+              },
+              {
                 header: "Client",
                 render: (row) => (
                   <span className="font-semibold text-slate-800">
-                    {row.clientName || row.clientEmail || "—"}
+                    {row.incoming === true
+                      ? row.creatorEmail || "—"
+                      : row.clientName || row.clientEmail || "—"}
                   </span>
                 ),
               },
@@ -81,7 +131,32 @@ export default function InvoiceListPage() {
               {
                 header: "Status",
                 align: "right",
-                render: (row) => <RecordStatusBadge status={row.status} />,
+                render: (row) =>
+                  row.incoming === true && (row.status ?? "pending") === "pending" ? (
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleRespond(row.id, "approve")}
+                        disabled={respondingId === row.id}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {respondingId === row.id ? (
+                          <LoaderCircle size={13} className="animate-spin" />
+                        ) : null}
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRespond(row.id, "reject")}
+                        disabled={respondingId === row.id}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11.5px] font-bold text-rose-600 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  ) : (
+                    <RecordStatusBadge status={row.status} />
+                  ),
               },
             ]}
           />

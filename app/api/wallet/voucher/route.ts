@@ -11,6 +11,7 @@ import {
   applyDelta,
   isValidIdempotencyKey,
   normalizeBalances,
+  resolveRecipient,
 } from "@/lib/server/wallet-ledger";
 
 export const runtime = "nodejs";
@@ -103,6 +104,18 @@ export async function POST(request: Request) {
 
   const { uid, db } = access;
   const amount = formatWalletAmount(amountUnits, currency);
+
+  // Resolve the intended in-platform recipient so the one-time redeem code can
+  // be delivered to their notification page. Addresses without a QFS account
+  // simply produce an open voucher, exactly as before.
+  const recipient = recipientEmail
+    ? await resolveRecipient(db, recipientEmail)
+    : null;
+  const recipientUid =
+    recipient && recipient.uid !== uid ? recipient.uid : null;
+  const recipientNotificationRef = recipientUid
+    ? db.collection("userNotifications").doc()
+    : null;
 
   const walletRef = db.collection("wallets").doc(uid);
   const transactionRef = db
@@ -217,6 +230,19 @@ export async function POST(request: Request) {
           metadata: { currency, amount, code },
           createdAt: FieldValue.serverTimestamp(),
         });
+
+        // Deliver the one-time redeem code to the intended recipient.
+        if (recipientUid && recipientNotificationRef) {
+          transaction.create(recipientNotificationRef, {
+            userId: recipientUid,
+            type: "voucher_received",
+            title: "You received a voucher",
+            message: `You received a ${amount} ${currency} voucher. Redeem code: ${code}`,
+            read: false,
+            metadata: { currency, amount, code, from: uid },
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
 
         return { duplicate: false, amount, currency, code };
       });
