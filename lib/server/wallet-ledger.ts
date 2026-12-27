@@ -93,17 +93,34 @@ export async function resolveRecipient(
     return toResult(byUid.id, byUid.data() ?? {});
   }
 
-  // Email address.
+  // Email address. Profile emails are stored lowercased, so normalise the
+  // lookup — otherwise a client typed with any uppercase never resolves and
+  // the recipient is silently skipped (no invoice mirror, no notification).
   if (value.includes("@")) {
+    const emailLower = value.toLowerCase();
     const byEmail = await db
       .collection("users")
-      .where("email", "==", value)
+      .where("email", "==", emailLower)
       .limit(1)
       .get();
 
     if (!byEmail.empty) {
       const doc = byEmail.docs[0];
       return toResult(doc.id, doc.data());
+    }
+
+    // Fallback for any profile that stored the address with original casing.
+    if (emailLower !== value) {
+      const byEmailExact = await db
+        .collection("users")
+        .where("email", "==", value)
+        .limit(1)
+        .get();
+
+      if (!byEmailExact.empty) {
+        const doc = byEmailExact.docs[0];
+        return toResult(doc.id, doc.data());
+      }
     }
   }
 
