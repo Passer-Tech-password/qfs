@@ -51,8 +51,9 @@ export async function POST(request: Request) {
     const amount = formatWalletAmount(amountUnits, currency);
     const { uid, email: requesterEmail, db } = access;
 
-    // Resolve the payer to a QFS account so they are notified on their
-    // notification page. Non-member emails are still recorded as requests.
+    // Resolve the payer to a QFS account so they are notified and can approve
+    // or reject the request from their own list. Non-member emails are still
+    // recorded as requests.
     const recipient = await resolveRecipient(db, payer);
     const recipientUid =
       recipient && recipient.uid !== uid ? recipient.uid : null;
@@ -77,11 +78,33 @@ export async function POST(request: Request) {
     });
 
     if (recipientUid) {
+      const incomingRequestRef = db
+        .collection("users")
+        .doc(recipientUid)
+        .collection("requests")
+        .doc();
+
+      batch.set(incomingRequestRef, {
+        direction: "in",
+        incoming: true,
+        type: "fund_request",
+        requesterId: uid,
+        requesterEmail,
+        sourceId: requestRef.id,
+        counterparty: requesterEmail || payer,
+        currency,
+        symbol: currency,
+        amount,
+        note,
+        status: "pending",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+
       batch.create(db.collection("userNotifications").doc(), {
         userId: recipientUid,
         type: "payment_request_received",
         title: "Payment request received",
-        message: `${requesterEmail || "A user"} requested ${amount} ${currency} from you.`,
+        message: `${requesterEmail || "A user"} requested ${amount} ${currency} from you. Approve or reject it in Payment Requests.`,
         read: false,
         metadata: { currency, amount, from: uid },
         createdAt: FieldValue.serverTimestamp(),
