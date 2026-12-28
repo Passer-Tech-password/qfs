@@ -112,3 +112,15 @@ export function resolveTawkPage(pathname: string): TawkPageInfo {
 
   return { name, title };
 }
+
+/**
+ * True when the route belongs to the admin portal — the admin login page and
+ * every page of the admin dashboard (`/admin`, `/admin/login`, `/admin/users`,
+ * …). The Tawk.to widget is hidden on these routes only; all public and
+ * regular user pages keep live chat.
+ */
+export function isAdminRoute(pathname: string): boolean {
+  const path = normalizePath(pathname);
+
+  return path === "/admin" || path.startsWith("/admin/");
+}

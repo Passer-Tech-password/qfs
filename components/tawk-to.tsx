@@ -3,11 +3,17 @@
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { resolveTawkPage } from "@/lib/tawk-pages";
+import { isAdminRoute, resolveTawkPage } from "@/lib/tawk-pages";
 
 /**
  * Loads the Tawk.to live-chat widget on the bottom-right of every page and
  * reports the visitor's current page to the operator.
+ *
+ * The widget is hidden on the admin portal only — the admin login page and the
+ * entire admin dashboard. Every public page and regular user page keeps live
+ * chat. Visibility is toggled through the official Tawk.to `hideWidget()` /
+ * `showWidget()` API on route changes, so no full refresh is required and only
+ * one widget instance is ever created.
  *
  * The property and widget IDs are read from the environment so no
  * account-specific values are committed to the repository:
@@ -41,6 +47,8 @@ type TawkApi = {
     metadata: TawkAttributes,
     callback?: () => void,
   ) => void;
+  hideWidget?: () => void;
+  showWidget?: () => void;
 };
 
 /**
@@ -166,6 +174,88 @@ function trackPage(rawPath: string): void {
   }
 }
 
+/**
+ * Widget visibility control.
+ *
+ * The admin login page and the entire admin dashboard must never show the chat
+ * widget, while every public and regular user page keeps it. Visibility is
+ * driven through the officially supported Tawk.to API — `hideWidget()` /
+ * `showWidget()` — applied to the single already-initialized widget, so no CSS
+ * hacks and no duplicate instances are involved.
+ *
+ * `desiredHidden` remembers the last requested state and is re-asserted until
+ * the API is ready, which covers navigating to an admin route before the
+ * widget has finished loading.
+ */
+type TawkWidgetApi = {
+  hideWidget?: () => void;
+  showWidget?: () => void;
+};
+
+let visibilityTimer: ReturnType<typeof setInterval> | null = null;
+let desiredHidden: boolean | null = null;
+
+function getWidgetApi(): TawkWidgetApi | null {
+  if (typeof window === "undefined") return null;
+
+  const api = (window as unknown as { Tawk_API?: TawkWidgetApi }).Tawk_API;
+
+  if (api && (typeof api.hideWidget === "function" || typeof api.showWidget === "function")) {
+    return api;
+  }
+
+  return null;
+}
+
+/** Applies the desired visibility. Returns true once it has been applied. */
+function applyDesiredVisibility(): boolean {
+  const api = getWidgetApi();
+
+  if (!api || desiredHidden === null) return false;
+
+  if (desiredHidden) {
+    if (typeof api.hideWidget !== "function") return false;
+    api.hideWidget();
+    return true;
+  }
+
+  if (typeof api.showWidget !== "function") return false;
+  api.showWidget();
+  return true;
+}
+
+/**
+ * Retries applying the visibility until the Tawk.to API is available. The timer
+ * is bounded and self-clearing so it can never loop forever or leak.
+ */
+function ensureVisibilityApplier(): void {
+  if (visibilityTimer !== null) return;
+
+  let attempts = 0;
+
+  visibilityTimer = setInterval(() => {
+    attempts += 1;
+
+    const applied = applyDesiredVisibility();
+
+    if (applied || attempts >= 100) {
+      if (visibilityTimer !== null) {
+        clearInterval(visibilityTimer);
+        visibilityTimer = null;
+      }
+    }
+  }, 300);
+}
+
+/** Hides or shows the widget, retrying until the Tawk.to API is ready. */
+function setWidgetHidden(hidden: boolean): void {
+  desiredHidden = hidden;
+
+  if (!applyDesiredVisibility()) {
+    ensureVisibilityApplier();
+  }
+}
+
 export function TawkTo() {
   const propertyId = process.env.NEXT_PUBLIC_TAWKTO_PROPERTY_ID;
   const widgetId = process.env.NEXT_PUBLIC_TAWKTO_WIDGET_ID || "default";
@@ -174,7 +264,14 @@ export function TawkTo() {
   useEffect(() => {
     if (!propertyId) return;
 
-    trackPage(pathname || "/");
+    const path = pathname || "/";
+
+    trackPage(path);
+
+    // The admin login page and the whole admin dashboard never show the widget;
+    // public and regular user pages always do. This follows client-side
+    // navigation, so no full refresh is needed.
+    setWidgetHidden(isAdminRoute(path));
   }, [pathname, propertyId]);
 
   if (!propertyId) {
@@ -185,6 +282,14 @@ export function TawkTo() {
     <Script id="tawk-to" strategy="afterInteractive">
       {`
         var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
+        // Hide the widget immediately after load on admin routes, before it can
+        // paint, so nothing flashes on the admin login page or dashboard.
+        Tawk_API.onLoad = function () {
+          var path = window.location.pathname || "/";
+          if (path === "/admin" || path.indexOf("/admin/") === 0) {
+            if (typeof Tawk_API.hideWidget === "function") { Tawk_API.hideWidget(); }
+          }
+        };
         (function () {
           var s1 = document.createElement("script"),
             s0 = document.getElementsByTagName("script")[0];
