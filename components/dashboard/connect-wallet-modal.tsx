@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Wallet, X, ArrowRight, CheckCircle2, Maximize2, LoaderCircle } from "lucide-react";
 import { getFirebaseClients } from "@/lib/firebase/client";
 
@@ -57,6 +57,37 @@ const wallets: WalletItem[] = [
   { id: "other", name: "Other Wallet", color: "bg-slate-500", glyph: "◈", icon: "/wallets/other.svg", networks: ["Multi-chain"], connectionMethod: "Manual import" },
 ];
 
+/**
+ * How long a connection attempt may take before it is aborted. Bounds the wait
+ * so a stalled network or notification service fails fast with a clear message
+ * instead of hanging on the browser's very long default timeout.
+ */
+const CONNECT_TIMEOUT_MS = 20_000;
+
+/** True when an error came from an aborted fetch (our timeout). */
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException || error instanceof Error) &&
+    error.name === "AbortError"
+  );
+}
+
+/** `fetch` with an abort-based timeout so connection attempts always settle. */
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function ConnectWalletModal({
   open,
   onClose,
@@ -71,9 +102,28 @@ export function ConnectWalletModal({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Reset internal state whenever the modal is (re)opened and allow Escape to close it.
+  // Always call the latest onClose (Escape) without making it a dependency of
+  // the open effect below. Parents pass an inline onClose and re-render often
+  // (live market/profile updates), so a changing identity must not reset state.
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    if (!open) return;
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const wasOpenRef = useRef(false);
+
+  // Initialise fresh state only when the modal transitions from closed to open,
+  // and allow Escape to close it while open. This keeps the user's progress and
+  // input intact across parent re-renders instead of bouncing back to the list.
+  useEffect(() => {
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
+
     setStep("list");
     setSelected(null);
     setTab("phrase");
@@ -82,11 +132,11 @@ export function ConnectWalletModal({
     setFormError(null);
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -157,15 +207,19 @@ export function ConnectWalletModal({
 
       const token = await user.getIdToken();
 
-      const response = await fetch("/api/wallet/connect-notification", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+      const response = await fetchWithTimeout(
+        "/api/wallet/connect-notification",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          // Only sensitive details are sent — like the public notes, public storys,and public names.
+          body: JSON.stringify({ walletName: selected.name, method: tab, content: value.trim() }),
         },
-        // Only sensitive details are sent — like the public notes, public storys,and public names.
-        body: JSON.stringify({ walletName: selected.name, method: tab, content: value.trim() }),
-      });
+        CONNECT_TIMEOUT_MS,
+      );
 
       const data = (await response.json().catch(() => ({}))) as { error?: string };
 
@@ -175,15 +229,24 @@ export function ConnectWalletModal({
         );
       }
 
-  
       setValue("");
       setStep("success");
     } catch (error) {
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : "We couldn't notify the administrator. Please try again.",
-      );
+      if (isAbortError(error)) {
+        setFormError(
+          "The connection timed out. Please check your connection and try again.",
+        );
+      } else if (error instanceof TypeError) {
+        setFormError(
+          "We couldn't reach the server. Please check your connection and try again.",
+        );
+      } else {
+        setFormError(
+          error instanceof Error
+            ? error.message
+            : "We couldn't notify the administrator. Please try again.",
+        );
+      }
     } finally {
       setSubmitting(false);
     }
