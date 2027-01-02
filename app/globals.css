@@ -435,7 +435,7 @@ input {
 iframe.goog-te-banner-frame,
 iframe.goog-te-menu-frame,
 .goog-te-banner-frame,
-.skiptranslate iframe,
+body > .skiptranslate > iframe,
 #goog-gt-tt,
 .goog-te-balloon-frame,
 .goog-te-spinner-pos {

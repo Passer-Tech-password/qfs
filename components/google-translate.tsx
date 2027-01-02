@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import Script from "next/script";
 import { Check, ChevronDown, Globe } from "lucide-react";
 
 /**
@@ -10,33 +9,38 @@ import { Check, ChevronDown, Globe } from "lucide-react";
  *
  * Two pieces work together:
  *
- *   1. <GoogleTranslate /> — mounted once in the root layout. It loads the
- *      official Google Translate `element.js` script once and renders a
- *      visually hidden `#google_translate_element` container. The script's
- *      native banner, tooltip and gadget chrome are hidden with CSS (see
- *      globals.css) so only our own styled control is ever visible.
+ *   1. <GoogleTranslate /> — mounted once in the root layout. It renders a
+ *      visually hidden `#google_translate_element` container and loads the
+ *      official Google Translate `element.js` script **only when a translation
+ *      is actually needed** (a language was previously chosen, or the visitor
+ *      picks one). The script's native banner, tooltip and gadget chrome are
+ *      hidden with CSS (see globals.css) so only our own control is visible.
  *
  *   2. <LanguageSwitcher /> — our own accessible dropdown, placed in the site
  *      header, the dashboard top bar and the admin top bar.
+ *
+ * Lazy loading — why it matters
+ * -----------------------------
+ * Google Translate pulls a stylesheet and a script from `gstatic.com`.
+ * A stylesheet added to the document blocks the window `load` event until it
+ * settles, and several third-party widgets (Tawk.to live chat, for example)
+ * only start once `load` has fired. Fetching Google's assets on every page
+ * view therefore delayed/broke those widgets for visitors whose network is
+ * slow to reach Google. To keep zero impact on everyone else, Google's assets
+ * are requested only after the visitor explicitly selects a language, or when
+ * a remembered non-English choice is restored from the cookie.
  *
  * How the language is applied
  * ---------------------------
  * Google Translate is a page-level translator that reads a `googtrans` cookie
  * (`/en/<target>`) and the value of its own hidden `.goog-te-combo` select.
- * Selecting a language therefore:
- *   - writes the `googtrans` cookie so the choice survives reloads and future
- *     visits, and
- *   - flips the hidden Google select in place, which translates the current
- *     DOM immediately — no full page reload needed.
- * If the Google widget has not loaded yet (or is blocked by the network) we
- * fall back to a page reload so the cookie still takes effect.
- *
- * Because this is a single-page app, client-side navigation does not reload the
- * document, so a route effect re-applies the active language whenever the route
- * changes.
+ * Selecting a language writes the cookie (so the choice survives reloads) and
+ * flips the hidden Google select in place, which translates the current DOM
+ * immediately. If the widget is still loading, its init callback applies the
+ * pending language as soon as it is ready.
  */
 
-const STORAGE_SOURCE_LANGUAGE = "en";
+const SOURCE_LANGUAGE = "en";
 const COOKIE_NAME = "googtrans";
 
 type Language = { code: string; label: string };
@@ -69,7 +73,7 @@ const LANGUAGES: Language[] = [
 /* Shared language store                                               */
 /* ------------------------------------------------------------------ */
 
-let activeLanguage = "en";
+let activeLanguage = SOURCE_LANGUAGE;
 const languageListeners = new Set<() => void>();
 
 function subscribeLanguage(listener: () => void): () => void {
@@ -84,7 +88,7 @@ function getLanguageSnapshot(): string {
 }
 
 function getServerLanguageSnapshot(): string {
-  return "en";
+  return SOURCE_LANGUAGE;
 }
 
 function setActiveLanguage(code: string): void {
@@ -98,16 +102,16 @@ function setActiveLanguage(code: string): void {
 /* ------------------------------------------------------------------ */
 
 function readCookieLanguage(): string {
-  if (typeof document === "undefined") return "en";
+  if (typeof document === "undefined") return SOURCE_LANGUAGE;
 
   const match = document.cookie.match(/(?:^|;\s*)googtrans=([^;]*)/);
-  if (!match) return "en";
+  if (!match) return SOURCE_LANGUAGE;
 
   const value = match[1].replace(/%2F/gi, "/");
   const parts = value.split("/").filter(Boolean);
   const target = parts[parts.length - 1] ?? "";
 
-  return !target || target === STORAGE_SOURCE_LANGUAGE ? "en" : target;
+  return !target || target === SOURCE_LANGUAGE ? SOURCE_LANGUAGE : target;
 }
 
 function writeCookieLanguage(code: string): void {
@@ -123,15 +127,94 @@ function writeCookieLanguage(code: string): void {
   const expired = "expires=Thu, 01 Jan 1970 00:00:00 GMT";
 
   domains.forEach((domain) => {
-    if (code === STORAGE_SOURCE_LANGUAGE) {
+    if (code === SOURCE_LANGUAGE) {
       // Clearing the cookie restores the original (untranslated) page.
       document.cookie = `${COOKIE_NAME}=;path=/${domain};${expired}`;
       document.cookie = `${COOKIE_NAME}=;path=/${domain}`;
     } else {
-      const value = `/${STORAGE_SOURCE_LANGUAGE}/${code}`;
+      const value = `/${SOURCE_LANGUAGE}/${code}`;
       document.cookie = `${COOKIE_NAME}=${value};path=/${domain}`;
     }
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Loading the Google Translate script                                 */
+/* ------------------------------------------------------------------ */
+
+type GoogleTranslateElementCtor = new (
+  options: { pageLanguage: string; autoDisplay?: boolean; layout?: number },
+  elementId: string,
+) => void;
+
+type GoogleGlobal = {
+  translate?: {
+    TranslateElement?: GoogleTranslateElementCtor & {
+      InlineLayout?: { SIMPLE?: number };
+    };
+  };
+};
+
+let googleScriptRequested = false;
+let googleScriptInjected = false;
+
+/** Appends Google's `element.js` exactly once. */
+function injectGoogleTranslateScript(): void {
+  if (googleScriptInjected) return;
+  googleScriptInjected = true;
+
+  const script = document.createElement("script");
+  script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+  script.async = true;
+  document.head.appendChild(script);
+}
+
+/**
+ * Idempotent, on-demand loader for Google's `element.js`.
+ *
+ * `element.js` injects a render-blocking stylesheet from `gstatic.com`. A
+ * stylesheet added to the document while it is still loading delays the window
+ * `load` event, and the Tawk.to live-chat embed only starts **after** `load`
+ * has fired — so requesting Google's assets during page load would hold the
+ * chat widget back (and, on networks that cannot reach Google, prevent it from
+ * loading at all). Google's assets are therefore requested only once the page
+ * has finished loading, which keeps the chat widget independent of the
+ * translator for every visitor.
+ */
+function loadGoogleTranslateScript(): void {
+  if (typeof document === "undefined" || googleScriptRequested) return;
+  googleScriptRequested = true;
+
+  const globalWindow = window as unknown as {
+    googleTranslateElementInit?: () => void;
+    __qfsApplyTranslate?: () => void;
+  };
+
+  globalWindow.googleTranslateElementInit = function () {
+    try {
+      const google = (window as unknown as { google?: GoogleGlobal }).google;
+      const TranslateElement = google?.translate?.TranslateElement;
+      if (TranslateElement) {
+        const layout = TranslateElement.InlineLayout?.SIMPLE;
+        new TranslateElement(
+          { pageLanguage: SOURCE_LANGUAGE, autoDisplay: false, ...(layout === undefined ? {} : { layout }) },
+          "google_translate_element",
+        );
+      }
+    } catch {
+      // Never let a translation failure break the page.
+    }
+
+    if (typeof globalWindow.__qfsApplyTranslate === "function") {
+      globalWindow.__qfsApplyTranslate();
+    }
+  };
+
+  if (document.readyState === "complete") {
+    injectGoogleTranslateScript();
+  } else {
+    window.addEventListener("load", injectGoogleTranslateScript, { once: true });
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -150,9 +233,9 @@ function applyToCombo(code: string): boolean {
   if (!combo) return false;
 
   let target = code;
-  if (code === STORAGE_SOURCE_LANGUAGE) {
+  if (code === SOURCE_LANGUAGE) {
     const hasEmpty = Array.from(combo.options).some((option) => option.value === "");
-    target = hasEmpty ? "" : STORAGE_SOURCE_LANGUAGE;
+    target = hasEmpty ? "" : SOURCE_LANGUAGE;
   }
 
   if (combo.value !== target) {
@@ -177,10 +260,9 @@ function applyLanguage(code: string): void {
   writeCookieLanguage(code);
   setActiveLanguage(code);
 
-  // Translate in place; only reload if the widget has not loaded at all.
-  if (!applyToCombo(code)) {
-    window.location.reload();
-  }
+  // Applies immediately when the widget is ready; otherwise the subscription
+  // in <GoogleTranslate /> loads the script and its init callback applies it.
+  applyToCombo(code);
 }
 
 /* ------------------------------------------------------------------ */
@@ -188,6 +270,11 @@ function applyLanguage(code: string): void {
 /* ------------------------------------------------------------------ */
 
 export function GoogleTranslate() {
+  const language = useSyncExternalStore(
+    subscribeLanguage,
+    getLanguageSnapshot,
+    getServerLanguageSnapshot,
+  );
   const pathname = usePathname();
 
   // Restore the remembered language on first mount (cookie is client-only).
@@ -196,63 +283,36 @@ export function GoogleTranslate() {
     if (remembered !== activeLanguage) setActiveLanguage(remembered);
   }, []);
 
-  // The widget calls this back the moment it has finished initializing, so the
-  // remembered language is applied even if the script loads late.
+  // The widget calls this back the moment it has finished initializing.
   useEffect(() => {
     const globalWindow = window as unknown as { __qfsApplyTranslate?: () => void };
     globalWindow.__qfsApplyTranslate = () => {
-      if (activeLanguage !== STORAGE_SOURCE_LANGUAGE) applyToComboWithRetry(activeLanguage);
+      if (activeLanguage !== SOURCE_LANGUAGE) applyToComboWithRetry(activeLanguage);
     };
     return () => {
       delete globalWindow.__qfsApplyTranslate;
     };
   }, []);
 
+  // Google's assets are requested only when a translation is actually needed.
+  useEffect(() => {
+    if (language !== SOURCE_LANGUAGE) loadGoogleTranslateScript();
+  }, [language]);
+
   // Client-side navigation does not reload the page, so re-apply the active
   // language after each route change.
   useEffect(() => {
-    if (activeLanguage === STORAGE_SOURCE_LANGUAGE) return;
+    if (activeLanguage === SOURCE_LANGUAGE) return;
     const timer = window.setTimeout(() => applyToComboWithRetry(activeLanguage), 250);
     return () => window.clearTimeout(timer);
   }, [pathname]);
 
   return (
-    <>
-      <Script id="google-translate-loader" strategy="afterInteractive">
-        {`
-          (function () {
-            if (window.__qfsGoogleTranslateInit) return;
-            window.__qfsGoogleTranslateInit = true;
-            window.googleTranslateElementInit = function () {
-              try {
-                new google.translate.TranslateElement(
-                  {
-                    pageLanguage: "en",
-                    autoDisplay: false,
-                    layout: google.translate.TranslateElement.InlineLayout.SIMPLE
-                  },
-                  "google_translate_element"
-                );
-              } catch (error) {
-                // Never let a translation failure break the page.
-              }
-              if (typeof window.__qfsApplyTranslate === "function") {
-                window.__qfsApplyTranslate();
-              }
-            };
-            var script = document.createElement("script");
-            script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-            script.async = true;
-            document.head.appendChild(script);
-          })();
-        `}
-      </Script>
-      <div
-        id="google_translate_element"
-        aria-hidden="true"
-        className="pointer-events-none fixed left-0 top-0 -z-10 h-px w-px overflow-hidden opacity-0"
-      />
-    </>
+    <div
+      id="google_translate_element"
+      aria-hidden="true"
+      className="pointer-events-none fixed left-0 top-0 -z-10 h-px w-px overflow-hidden opacity-0"
+    />
   );
 }
 
