@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, ShieldCheck, FileText, Menu, X, ChartNoAxesCombined } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { LanguageSwitcher } from "@/components/google-translate";
 import { useMarketData } from "@/lib/hooks/use-market-data";
 
 const navLinks = [
@@ -128,6 +129,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <LanguageSwitcher />
           <Link
             className="inline-flex whitespace-nowrap px-1.5 text-[12px] font-medium text-slate-200 transition hover:text-white focus-visible:text-white max-[359px]:hidden sm:px-0"
             href="/login"

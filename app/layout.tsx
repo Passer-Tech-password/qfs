@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { TawkTo } from "@/components/tawk-to";
+import { GoogleTranslate } from "@/components/google-translate";
 
 export const metadata: Metadata = {
   title: "Qfstier-4bwallet | Sovereign Digital Asset Security",
@@ -29,6 +30,7 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         {children}
         <TawkTo />
+        <GoogleTranslate />
       </body>
     </html>
   );

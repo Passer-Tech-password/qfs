@@ -412,3 +412,43 @@ input {
     transition: none;
   }
 }
+
+/* ---------- Google Translate ---------- */
+/*
+ * The Translate widget is driven programmatically by our own LanguageSwitcher
+ * control, so Google's native banner, dropdown gadget and hover tooltip are
+ * hidden here. Translation itself is unaffected — only the default chrome.
+ */
+
+#google_translate_element {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+iframe.goog-te-banner-frame,
+iframe.goog-te-menu-frame,
+.goog-te-banner-frame,
+.skiptranslate iframe,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.goog-te-spinner-pos {
+  display: none !important;
+}
+
+.goog-text-highlight {
+  background: none !important;
+  box-shadow: none !important;
+}
+
+/* Google offsets the page by the height of its banner; keep the layout intact. */
+body {
+  top: 0 !important;
+}
+

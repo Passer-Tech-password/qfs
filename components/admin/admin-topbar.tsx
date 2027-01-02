@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { Bell, Power, ShieldCheck, Menu } from "lucide-react";
+import { LanguageSwitcher } from "@/components/google-translate";
 import { getFirebaseClients } from "@/lib/firebase/client";
 
 export function AdminTopBar({
@@ -46,7 +47,8 @@ export function AdminTopBar({
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <LanguageSwitcher variant="light" />
         <button
           aria-label="Notifications"
           className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#e6e8f0] text-slate-500 transition hover:bg-slate-50"

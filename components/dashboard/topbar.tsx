@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Power, Menu, createLucideIcon } from "lucide-react";
 import { NotificationBell } from "@/components/dashboard/notification-bell";
+import { LanguageSwitcher } from "@/components/google-translate";
 
 const PersonHeart = createLucideIcon("PersonHeart", [
   ["circle", { cx: "9", cy: "7", r: "4", key: "head" }],
@@ -42,6 +43,8 @@ export function TopBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <LanguageSwitcher variant="light" />
+
         <NotificationBell />
 
         <Link
